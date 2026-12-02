@@ -9,6 +9,11 @@ tasks; dynamics, friction and joint/force constraints; and the `IDProblem`
 assembly. `qpOASES` is the default solver. The additional GPL `eiQuadProg` solver
 is an explicit build option.
 
+The supported deployment uses the compiled Docker image built by
+[wolf-setup](https://github.com/graiola/wolf-setup), which includes the controller
+and planner. The following source-build checks are for maintainers inside a
+prepared builder/development container:
+
 ```bash
 colcon build --packages-up-to wolf_wbid
 source install/setup.bash
@@ -24,6 +29,10 @@ RBDL and qpOASES remain in `external/` with their original attribution and
 licenses. The local RBDL build uses the ROS 2/system URDF parser and Eigen's
 imported CMake target. Compatibility edits avoid Eigen private APIs and use the
 RBDL math-backend flag instead of Eigen's internal header guard.
+The embedded RBDL copy no longer creates standalone CPack/Debian package targets;
+its libraries, headers and pkg-config metadata still install with WBID for the
+application image. The upstream license and historical documentation remain
+unchanged.
 
 Interactive-marker visuals use the robot's local URDF geometry, including visual
 origins and fixed-joint transforms. They never block construction on TF or share
