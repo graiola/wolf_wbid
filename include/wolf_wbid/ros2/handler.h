@@ -8,7 +8,6 @@
 
 // ROS2
 #include <rclcpp/rclcpp.hpp>
-//#include <ddynamic_reconfigure/ddynamic_reconfigure.hpp>
 #include <realtime_tools/realtime_publisher.h>
 #include <realtime_tools/realtime_buffer.h>
 
@@ -41,7 +40,6 @@ protected:
   std::shared_ptr<rclcpp::Node> task_nh_;
   typename rclcpp::Publisher<Msg_type>::SharedPtr pub_;
 
-  //std::shared_ptr<ddynamic_reconfigure::DDynamicReconfigure> ddr_server_;
   std::shared_ptr<realtime_tools::RealtimePublisher<Msg_type>> rt_pub_;
 
   std::shared_ptr<rclcpp::executors::SingleThreadedExecutor> spinner_;

@@ -45,7 +45,7 @@ the adopted MPC stream owns them.
 
 Point-force messages require finite force and torque values. Forces act in world
 axes; there is no implicit TF conversion. Explicit non-world frames are rejected.
-An empty frame remains accepted for generic legacy point-force use, but cannot
+An empty frame remains accepted for generic point-force use, but cannot
 renew MPC readiness. Message stamps remain useful for diagnostics; steady-clock
 receipt time governs timeout checks.
 
@@ -55,8 +55,8 @@ receipt time governs timeout checks.
 follow `QuadrupedRobot::getFootNames()` order. In EXT they control friction-cone
 activation, zero-force bounds and the contact contributions to floating-base
 dynamics. The update applies the planned mode before rebuilding the
-constraints. WPG remains governed by the gait generator. EXT clients that never
-provide a planned contact schedule keep their previous all-contact behavior.
+constraints. WPG remains governed by the gait generator. The ROS controller admits EXT only with a fresh planned-contact schedule.
+Direct library callers must provide the schedule before entering EXT.
 
 Released contacts have exact zero force bounds in the assembled EXT QP. Their
 force variables must be zero because the floating-base dynamics exclude those
@@ -65,7 +65,7 @@ objects participate in both constraint stacks, with different activation:
 WPG retains its configured stance minimum and force limits; EXT activates only
 the zero bounds for released contacts. EXT stance forces retain their previous
 friction-cone constraints without adopting WPG's positive force minimum or
-finite force caps. This also preserves legacy EXT with all contacts enabled.
+finite force caps. An all-stance schedule is represented by four enabled contacts.
 
 `externalMpcReferencesReady()` checks the accepted receipt generation and age of
 each of the ten channels. A contact heartbeat cannot conceal a missing or stale
@@ -96,9 +96,7 @@ zero-velocity-reference fallback. It uses the generated ROS 2 message type and
 Eigen without starting ROS nodes. The private assembly helper is not installed
 and changes no public C++ API or class layout.
 
-On 2026-11-24, the native ROS 2 Humble build with Eigen 3.4.1 configured, built
-and installed successfully, and all three CTest entries passed: named joint
-references, reference readiness and postural telemetry. These checks establish
-message assembly and local reference contracts. Simulator and hardware
-execution are **NOT_RUN** by these tests; the coordinated runtime results are
-recorded in the planner migration validation ledger.
+The tests run through CTest in the coordinated Jazzy workspace. Controller-level
+lifecycle and live DDS behavior are verified by the `wolf_controller` native
+suite; planner/solver transport is verified by the `wolf_planner` native gate.
+Each result must be evaluated separately from physics and hardware acceptance.

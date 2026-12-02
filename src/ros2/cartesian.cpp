@@ -8,21 +8,10 @@
 // WoLF
 #include <wolf_wbid/ros2/cartesian.h>
 #include <wolf_wbid/core/reference_validation.h>
+#include <wolf_wbid/core/urdf_visual.h>
 #include <wolf_wbid/core/quadruped_robot.h>
 #include <wolf_wbid/wbid/id_variables.h>
 #include <wolf_controller_utils/converters.h>
-#include <tf2_ros/buffer.h>
-#include <tf2_ros/transform_listener.h>
-#if __has_include(<tf2_eigen/tf2_eigen/tf2_eigen.hpp>)
-  #include <tf2_eigen/tf2_eigen/tf2_eigen.hpp>
-#elif __has_include(<tf2_eigen/tf2_eigen/tf2_eigen.h>)
-  #include <tf2_eigen/tf2_eigen/tf2_eigen.h>
-#elif __has_include(<tf2_eigen/tf2_eigen.hpp>)
-  #include <tf2_eigen/tf2_eigen.hpp>
-#else
-  #include <tf2_eigen/tf2_eigen.h>
-#endif
-#include <geometry_msgs/msg/transform_stamped.hpp>
 #include <wolf_controller_utils/ros2_param_getter.h>
 
 #include <cmath>
@@ -450,59 +439,47 @@ visualization_msgs::msg::Marker CartesianImpl::makeSphere(visualization_msgs::ms
 
 visualization_msgs::msg::Marker CartesianImpl::makeSTL(visualization_msgs::msg::InteractiveMarker& msg)
 {
-  auto distal_link = getDistalLink();
-  auto link = urdf_.getLink(distal_link);
-  auto controlled_link = link;
-
-  while (!link->visual)
-  {
-    if (!link->parent_joint)
-    {
-      RCLCPP_WARN_STREAM(task_nh_->get_logger(), "Unable to find mesh for link " << distal_link);
-      return makeSphere(msg);
-    }
-    link = urdf_.getLink(link->parent_joint->parent_link_name);
-  }
-
-  Eigen::Affine3d actual_pose = getPose(controlled_link->name, link->name);
-  affine3dToVisualizationPose(actual_pose, marker_);
+  const auto local_visual = localUrdfVisual(urdf_, getDistalLink());
+  if (!local_visual) return makeSphere(msg);
+  const auto& visual = local_visual->visual;
+  affine3dToVisualizationPose(local_visual->pose, marker_);
 
   marker_.color.r = 0.5;
   marker_.color.g = 0.5;
   marker_.color.b = 0.5;
 
-  if (link->visual->geometry->type == urdf::Geometry::MESH)
+  if (visual->geometry->type == urdf::Geometry::MESH)
   {
     marker_.type = visualization_msgs::msg::Marker::MESH_RESOURCE;
 
-    auto mesh = std::static_pointer_cast<urdf::Mesh>(link->visual->geometry);
+    auto mesh = std::static_pointer_cast<urdf::Mesh>(visual->geometry);
     marker_.mesh_resource = mesh->filename;
     marker_.scale.x = mesh->scale.x;
     marker_.scale.y = mesh->scale.y;
     marker_.scale.z = mesh->scale.z;
   }
-  else if (link->visual->geometry->type == urdf::Geometry::BOX)
+  else if (visual->geometry->type == urdf::Geometry::BOX)
   {
     marker_.type = visualization_msgs::msg::Marker::CUBE;
 
-    auto box = std::static_pointer_cast<urdf::Box>(link->visual->geometry);
+    auto box = std::static_pointer_cast<urdf::Box>(visual->geometry);
     marker_.scale.x = box->dim.x;
     marker_.scale.y = box->dim.y;
     marker_.scale.z = box->dim.z;
   }
-  else if (link->visual->geometry->type == urdf::Geometry::CYLINDER)
+  else if (visual->geometry->type == urdf::Geometry::CYLINDER)
   {
     marker_.type = visualization_msgs::msg::Marker::CYLINDER;
 
-    auto cylinder = std::static_pointer_cast<urdf::Cylinder>(link->visual->geometry);
-    marker_.scale.x = marker_.scale.y = cylinder->radius;
+    auto cylinder = std::static_pointer_cast<urdf::Cylinder>(visual->geometry);
+    marker_.scale.x = marker_.scale.y = 2.0 * cylinder->radius;
     marker_.scale.z = cylinder->length;
   }
-  else if (link->visual->geometry->type == urdf::Geometry::SPHERE)
+  else if (visual->geometry->type == urdf::Geometry::SPHERE)
   {
     marker_.type = visualization_msgs::msg::Marker::SPHERE;
 
-    auto sphere = std::static_pointer_cast<urdf::Sphere>(link->visual->geometry);
+    auto sphere = std::static_pointer_cast<urdf::Sphere>(visual->geometry);
     marker_.scale.x = marker_.scale.y = marker_.scale.z = 2. * sphere->radius;
   }
 
@@ -586,31 +563,6 @@ void CartesianImpl::processFeedback(const visualization_msgs::msg::InteractiveMa
   }
 }
 
-
-Eigen::Affine3d CartesianImpl::getPose(const std::string& base_link, const std::string& distal_link)
-{
-  static tf2_ros::Buffer buffer(task_nh_->get_clock());  // ROS2 tf2 buffer with clock
-  static tf2_ros::TransformListener listener(buffer);
-
-  geometry_msgs::msg::TransformStamped transformStamped;
-  for (unsigned int i = 0; i < 10; ++i)
-  {
-    try
-    {
-      transformStamped = buffer.lookupTransform(base_link, distal_link, tf2::TimePointZero, tf2::durationFromSec(1.0));
-      break; // Exit loop if transform is successfully obtained
-    }
-    catch (tf2::TransformException &ex)
-    {
-      RCLCPP_ERROR(task_nh_->get_logger(), "%s", ex.what());
-      rclcpp::sleep_for(std::chrono::seconds(1));
-    }
-  }
-
-  Eigen::Affine3d pose;
-  pose = tf2::transformToEigen(transformStamped.transform);
-  return pose;
-}
 
 void CartesianImpl::referenceCallback(const wolf_msgs::msg::Cartesian::SharedPtr msg)
 {

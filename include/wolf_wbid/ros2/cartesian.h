@@ -11,8 +11,6 @@
 #include <std_srvs/srv/empty.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <rclcpp/rclcpp.hpp>
-#include <tf2_ros/transform_listener.h>
-#include <tf2_ros/buffer.h>
 #include <interactive_markers/menu_handler.hpp>
 #include <interactive_markers/interactive_marker_server.hpp>
 
@@ -86,8 +84,6 @@ protected:
   visualization_msgs::msg::Marker makeSphere(visualization_msgs::msg::InteractiveMarker& msg);
 
   visualization_msgs::msg::Marker makeSTL( visualization_msgs::msg::InteractiveMarker &msg );
-
-  Eigen::Affine3d getPose(const std::string& base_link, const std::string& distal_link);
 
   void makeMenu();
 
@@ -172,16 +168,6 @@ private:
    * @brief use_mesh_ True if the end-effector mesh is used for marker visualization
    */
   bool use_mesh_;
-
-  /**
-   * @brief tf_buffer_ TF2 buffer for transform lookup
-   */
-  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
-
-  /**
-   * @brief listener_ TF2 transform listener
-   */
-  std::shared_ptr<tf2_ros::TransformListener> listener_;
 
   /**
    * @brief trj_ Cartesian trajectory interpolator

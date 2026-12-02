@@ -9,20 +9,12 @@
 #include <cmath>
 #include <array>
 
-// Wrappers (ROS1/ROS2)
-#ifdef ROS
-  #include <wolf_wbid/ros/cartesian.h>
-  #include <wolf_wbid/ros/com.h>
-  #include <wolf_wbid/ros/momentum.h>
-  #include <wolf_wbid/ros/postural.h>
-  #include <wolf_wbid/ros/wrench.h>
-#elif defined(ROS2)
+// ROS 2 task wrappers
   #include <wolf_wbid/ros2/cartesian.h>
   #include <wolf_wbid/ros2/com.h>
   #include <wolf_wbid/ros2/momentum.h>
   #include <wolf_wbid/ros2/postural.h>
   #include <wolf_wbid/ros2/wrench.h>
-#endif
 
 namespace wolf_wbid {
 
@@ -360,6 +352,18 @@ bool IDProblem::externalMpcReferencesReady(double max_age_seconds) const
   }
   return waist_->hasFreshExternalReference(max_age) &&
          postural_->hasFreshExternalReference(max_age);
+}
+
+void IDProblem::invalidateExternalReferences()
+{
+  clearPlannedContactStates();
+  if (!initialized_.load()) return;
+  for (const auto& name : foot_names_) {
+    feet_.at(name)->invalidateExternalReference();
+    wrenches_.at(name)->invalidateExternalReference();
+  }
+  waist_->invalidateExternalReference();
+  postural_->invalidateExternalReference();
 }
 
 void IDProblem::setSolver(std::unique_ptr<IQPSolver> solver)

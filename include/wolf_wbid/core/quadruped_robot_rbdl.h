@@ -12,7 +12,6 @@
 
 // RBDL
 #include <rbdl/rbdl.h>
-#include <rbdl/addons/urdfreader/urdfreader.h>
 
 // SRDF
 #include <srdfdom/model.h>

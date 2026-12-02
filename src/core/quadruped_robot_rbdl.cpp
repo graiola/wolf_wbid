@@ -4,6 +4,7 @@
  */
 
 #include <wolf_wbid/core/quadruped_robot_rbdl.h>
+#include <rbdl/addons/urdfreader/urdfreader.h>
 #include <wolf_controller_utils/geometry.h>
 #include <wolf_controller_utils/common.h>
 #include <stdexcept>

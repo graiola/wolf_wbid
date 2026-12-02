@@ -39,7 +39,7 @@ class IDVariables;
 namespace wolf_wbid {
 
 /**
- * Base interface for ROS wrappers (ROS1/ROS2).
+ * Transport-independent interface implemented by the ROS 2 task wrappers.
  * IMPORTANT: do NOT include ROS headers here.
  *
  * This class defines the single entry point called by the solver: `update()`.
@@ -84,6 +84,8 @@ public:
   bool hasFreshExternalReference(std::int64_t max_age) const {
     return reference_freshness_.fresh(max_age);
   }
+  // Used at controller lifecycle boundaries before a new MPC session may start.
+  void invalidateExternalReference() { reference_freshness_.invalidate(); }
 
   // Dynamic parameter callbacks. They only write thread-safe buffers.
   void setLambda1(double value);
@@ -107,7 +109,6 @@ public:
 protected:
   std::uint64_t externalReferenceGeneration() const { return reference_freshness_.generation(); }
   void markExternalReferenceReceived(std::uint64_t generation) { reference_freshness_.received(generation); }
-  void invalidateExternalReference() { reference_freshness_.invalidate(); }
   ReferenceFreshness reference_freshness_;
 
   // Hooks called by update()

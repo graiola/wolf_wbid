@@ -55,7 +55,7 @@ public:
 
   using Ptr = std::shared_ptr<IDProblem>;
   using UniquePtr = std::unique_ptr<IDProblem>;
-  
+
 
   explicit IDProblem(QuadrupedRobot::Ptr model);
   ~IDProblem();
@@ -134,6 +134,7 @@ public:
   bool isContactEnabled(const std::string& foot_name) const;
   // Thread-safe receipt checks for the MPC entry service and runtime watchdog.
   bool externalMpcReferencesReady(double max_age_seconds) const;
+  void invalidateExternalReferences();
 
   void setSolver(std::unique_ptr<IQPSolver> solver);
   bool setSolverByName(const std::string& name);

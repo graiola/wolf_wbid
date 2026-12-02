@@ -31,6 +31,8 @@ public:
                       const IDVariables& vars,
                       const double& period = 0.001);
 
+  ~AngularMomentumImpl() override { stopSpinner(); }
+
   virtual void registerReconfigurableVariables() override;
 
   void activateRuntimeInterfaces() override { TaskRosHandler<wolf_msgs::msg::CartesianTask>::startSpinner(); }

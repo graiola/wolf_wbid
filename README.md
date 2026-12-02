@@ -1,41 +1,39 @@
-# `wolf_wbid`
+# wolf_wbid
 
-Whole-body inverse dynamics package in WoLF for quadruped control.
+Whole-body inverse dynamics for WoLF quadrupeds, with ROS 2 task wrappers.
+The RBDL model, task/constraint interfaces and solver abstraction are independent
+of OCS2 and ANYbotics packages. The coordinated workspace targets ROS 2 Jazzy.
 
-For the embedded MPC integration, see
-[ROS 2 external references](docs/external_mpc_references.md).
-
-It provides:
-- inverse-dynamics problem setup (`id_problem`)
-- task/constraint building blocks (Cartesian, CoM, momentum, postural, wrench)
-- ROS1/ROS2 wrappers
-- QP solvers (`qpOASES` default, optional `eiQuadProg`)
-
-## Dependencies
-
-`tf2`, `tf2_ros`, `tf2_eigen`, `realtime_tools`, `interactive_markers`,
-`kdl_parser`, `wolf_msgs`, `wolf_controller_utils`.
-
-## Build
-
-ROS1:
+The package provides Cartesian, center-of-mass, momentum, postural and wrench
+tasks; dynamics, friction and joint/force constraints; and the `IDProblem`
+assembly. `qpOASES` is the default solver. The additional GPL `eiQuadProg` solver
+is an explicit build option.
 
 ```bash
-catkin build wolf_wbid
-source devel/setup.bash
-```
-
-ROS2:
-
-```bash
-colcon build --packages-select wolf_wbid
+colcon build --packages-up-to wolf_wbid
 source install/setup.bash
+colcon test --packages-select wolf_wbid
+# Optional additional solver:
+colcon build --packages-select wolf_wbid --cmake-args -DWOLF_WBID_ENABLE_EIQUADPROG=ON
 ```
 
-Optional `eiQuadProg`:
+ROS 1 wrappers/build paths and the RT GUI/logger dependencies are removed.
+ROS 2 transport depends on the standard TF, message, service, parameter and
+interactive-marker packages plus `wolf_msgs` and `wolf_controller_utils`.
+RBDL and qpOASES remain in `external/` with their original attribution and
+licenses. The local RBDL build uses the ROS 2/system URDF parser and Eigen's
+imported CMake target. Compatibility edits avoid Eigen private APIs and use the
+RBDL math-backend flag instead of Eigen's internal header guard.
 
-```bash
-catkin config --cmake-args -DWOLF_WBID_ENABLE_EIQUADPROG=ON
-# or:
-colcon build --cmake-args -DWOLF_WBID_ENABLE_EIQUADPROG=ON
-```
+Interactive-marker visuals use the robot's local URDF geometry, including visual
+origins and fixed-joint transforms. They never block construction on TF or share
+a process-wide transform listener. A generic sphere is used when a visual would
+require traversing a movable joint. The geometry test covers that fallback and
+the composed local transforms.
+
+[External MPC references](docs/external_mpc_references.md) describes the ten WBID
+reference streams, named-joint mapping, frame validation and reset generations.
+Task construction, parameter loading and executor creation occur before runtime
+activation. Concrete task destructors stop their executor before member storage
+is released. `invalidateExternalReferences()` clears every MPC channel and its
+planned-contact ownership when the controller lifecycle is reset.

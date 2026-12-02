@@ -42,15 +42,11 @@ class RBDL_TEMPLATE_DLLAPI Vector3_t : public Eigen::Vector3d
         const double& v0, const double& v1, const double& v2
         )
     {
-      Base::_check_template_params();
-
       (*this) << v0, v1, v2;
     }
 
     void set(const double& v0, const double& v1, const double& v2)
     {
-      Base::_check_template_params();
-
       (*this) << v0, v1, v2;
     }
 };
@@ -81,8 +77,6 @@ class RBDL_TEMPLATE_DLLAPI Matrix3_t : public Eigen::Matrix3d
         const double& m20, const double& m21, const double& m22
         )
     {
-      Base::_check_template_params();
-
       (*this)
         << m00, m01, m02,
         m10, m11, m12,
@@ -115,15 +109,11 @@ class RBDL_TEMPLATE_DLLAPI Vector4_t : public Eigen::Vector4d
         const double& v0, const double& v1, const double& v2, const double& v3
         )
     {
-      Base::_check_template_params();
-
       (*this) << v0, v1, v2, v3;
     }
 
     void set(const double& v0, const double& v1, const double& v2, const double& v3)
     {
-      Base::_check_template_params();
-
       (*this) << v0, v1, v2, v3;
     }
 };
@@ -153,8 +143,6 @@ class RBDL_TEMPLATE_DLLAPI SpatialVector_t : public Eigen::Matrix<double, 6, 1>
         const double& v3, const double& v4, const double& v5
         )
     {
-      Base::_check_template_params();
-
       (*this) << v0, v1, v2, v3, v4, v5;
     }
 
@@ -163,8 +151,6 @@ class RBDL_TEMPLATE_DLLAPI SpatialVector_t : public Eigen::Matrix<double, 6, 1>
         const double& v3, const double& v4, const double& v5
         )
     {
-      Base::_check_template_params();
-
       (*this) << v0, v1, v2, v3, v4, v5;
     }
 };
@@ -198,8 +184,6 @@ class RBDL_TEMPLATE_DLLAPI SpatialMatrix_t : public Eigen::Matrix<double, 6, 6>
         const Scalar& m50, const Scalar& m51, const Scalar& m52, const Scalar& m53, const Scalar& m54, const Scalar& m55
         )
     {
-      Base::_check_template_params();
-
       (*this)
         << m00, m01, m02, m03, m04, m05
         , m10, m11, m12, m13, m14, m15
@@ -219,8 +203,6 @@ class RBDL_TEMPLATE_DLLAPI SpatialMatrix_t : public Eigen::Matrix<double, 6, 6>
         const Scalar& m50, const Scalar& m51, const Scalar& m52, const Scalar& m53, const Scalar& m54, const Scalar& m55
         )
     {
-      Base::_check_template_params();
-
       (*this)
         << m00, m01, m02, m03, m04, m05
         , m10, m11, m12, m13, m14, m15

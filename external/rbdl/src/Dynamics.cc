@@ -91,7 +91,7 @@ RBDL_DLLAPI void InverseDynamics (
         Tau.block<3,1>(model.mJoints[i].q_index, 0)
           = model.multdof3_S[i].transpose() * model.f[i];
       }
-    } else if (model.mJoints[i].mJointType == JointTypeCustom) {  
+    } else if (model.mJoints[i].mJointType == JointTypeCustom) {
       unsigned int k = model.mJoints[i].custom_joint_index;
       Tau.block(model.mJoints[i].q_index,0,
           model.mCustomJoints[k]->mDoFCount, 1)
@@ -104,7 +104,7 @@ RBDL_DLLAPI void InverseDynamics (
   }
 }
 
-RBDL_DLLAPI void NonlinearEffects ( 
+RBDL_DLLAPI void NonlinearEffects (
     Model &model,
     const VectorNd &Q,
     const VectorNd &QDot,
@@ -183,7 +183,7 @@ RBDL_DLLAPI void CompositeRigidBodyAlgorithm (
 
     unsigned int dof_index_i = model.mJoints[i].q_index;
 
-    if (model.mJoints[i].mDoFCount == 1 
+    if (model.mJoints[i].mDoFCount == 1
         && model.mJoints[i].mJointType != JointTypeCustom) {
 
       SpatialVector F             = model.Ic[i] * model.S[i];
@@ -202,16 +202,16 @@ RBDL_DLLAPI void CompositeRigidBodyAlgorithm (
             H(dof_index_i,dof_index_j) = F.dot(model.S[j]);
             H(dof_index_j,dof_index_i) = H(dof_index_i,dof_index_j);
           } else if (model.mJoints[j].mDoFCount == 3) {
-            Vector3d H_temp2 = 
+            Vector3d H_temp2 =
               (F.transpose() * model.multdof3_S[j]).transpose();
-            LOG << F.transpose() << std::endl 
+            LOG << F.transpose() << std::endl
               << model.multdof3_S[j] << std::endl;
             LOG << H_temp2.transpose() << std::endl;
 
             H.block<1,3>(dof_index_i,dof_index_j) = H_temp2.transpose();
             H.block<3,1>(dof_index_j,dof_index_i) = H_temp2;
           }
-        } else if (model.mJoints[j].mJointType == JointTypeCustom){        
+        } else if (model.mJoints[j].mJointType == JointTypeCustom){
           unsigned int k      = model.mJoints[j].custom_joint_index;
           unsigned int dof    = model.mCustomJoints[k]->mDoFCount;
           VectorNd H_temp2    =
@@ -262,7 +262,7 @@ RBDL_DLLAPI void CompositeRigidBodyAlgorithm (
           H.block(dof_index_j,dof_index_i,dof,3) = H_temp2.transpose();
         }
       }
-    } else if (model.mJoints[i].mJointType == JointTypeCustom) {      
+    } else if (model.mJoints[i].mJointType == JointTypeCustom) {
       unsigned int kI = model.mJoints[i].custom_joint_index;
       unsigned int dofI = model.mCustomJoints[kI]->mDoFCount;
 
@@ -385,7 +385,7 @@ RBDL_DLLAPI void ForwardDynamics (
           + Ia * model.c[i]
           + model.U[i] * model.u[i] / model.d[i];
 
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
         model.IA[lambda].noalias()
           += model.X_lambda[i].toMatrixTranspose()
           * Ia * model.X_lambda[i].toMatrix();
@@ -404,7 +404,7 @@ RBDL_DLLAPI void ForwardDynamics (
     } else if (model.mJoints[i].mDoFCount == 3
         && model.mJoints[i].mJointType != JointTypeCustom) {
       model.multdof3_U[i] = model.IA[i] * model.multdof3_S[i];
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
       model.multdof3_Dinv[i] = (model.multdof3_S[i].transpose()
           * model.multdof3_U[i]).inverse().eval();
 #else
@@ -414,10 +414,10 @@ RBDL_DLLAPI void ForwardDynamics (
       Vector3d tau_temp (Tau[q_index],
           Tau[q_index + 1],
           Tau[q_index + 2]);
-      model.multdof3_u[i] = tau_temp 
+      model.multdof3_u[i] = tau_temp
         - model.multdof3_S[i].transpose() * model.pA[i];
 
-      // LOG << "multdof3_u[" << i << "] = " 
+      // LOG << "multdof3_u[" << i << "] = "
       //                      << model.multdof3_u[i].transpose() << std::endl;
       unsigned int lambda = model.lambda[i];
       if (lambda != 0) {
@@ -431,7 +431,7 @@ RBDL_DLLAPI void ForwardDynamics (
           + model.multdof3_U[i]
           * model.multdof3_Dinv[i]
           * model.multdof3_u[i];
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
         model.IA[lambda].noalias()
           += model.X_lambda[i].toMatrixTranspose()
           * Ia
@@ -457,7 +457,7 @@ RBDL_DLLAPI void ForwardDynamics (
       model.mCustomJoints[kI]->U =
         model.IA[i] * model.mCustomJoints[kI]->S;
 
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
       model.mCustomJoints[kI]->Dinv
         = (model.mCustomJoints[kI]->S.transpose()
             * model.mCustomJoints[kI]->U).inverse().eval();
@@ -473,7 +473,7 @@ RBDL_DLLAPI void ForwardDynamics (
       model.mCustomJoints[kI]->u = tau_temp
         - model.mCustomJoints[kI]->S.transpose() * model.pA[i];
 
-      //      LOG << "multdof3_u[" << i << "] = " 
+      //      LOG << "multdof3_u[" << i << "] = "
       //      << model.multdof3_u[i].transpose() << std::endl;
       unsigned int lambda = model.lambda[i];
       if (lambda != 0) {
@@ -481,13 +481,13 @@ RBDL_DLLAPI void ForwardDynamics (
           - (model.mCustomJoints[kI]->U
               * model.mCustomJoints[kI]->Dinv
               * model.mCustomJoints[kI]->U.transpose());
-        SpatialVector pa =  model.pA[i] 
+        SpatialVector pa =  model.pA[i]
           + Ia * model.c[i]
           + (model.mCustomJoints[kI]->U
               * model.mCustomJoints[kI]->Dinv
               * model.mCustomJoints[kI]->u);
 
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
         model.IA[lambda].noalias() += model.X_lambda[i].toMatrixTranspose()
           * Ia
           * model.X_lambda[i].toMatrix();
@@ -543,7 +543,7 @@ RBDL_DLLAPI void ForwardDynamics (
 
       model.a[i] = model.a[i]
         + model.mCustomJoints[kI]->S * qdd_temp;
-    } 
+    }
   }
 
   LOG << "QDDot = " << QDDot.transpose() << std::endl;
@@ -663,9 +663,9 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
         unsigned int lambda = model.lambda[i];
 
         if (lambda != 0) {
-          SpatialMatrix Ia = model.IA[i] - 
+          SpatialMatrix Ia = model.IA[i] -
             model.U[i] * (model.U[i] / model.d[i]).transpose();
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
           model.IA[lambda].noalias() += model.X_lambda[i].toMatrixTranspose()
             * Ia
             * model.X_lambda[i].toMatrix();
@@ -680,11 +680,11 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
 
         model.multdof3_U[i] = model.IA[i] * model.multdof3_S[i];
 
-#ifdef EIGEN_CORE_H
-        model.multdof3_Dinv[i] = 
+#ifndef RBDL_USE_SIMPLE_MATH
+        model.multdof3_Dinv[i] =
           (model.multdof3_S[i].transpose()*model.multdof3_U[i]).inverse().eval();
 #else
-        model.multdof3_Dinv[i] = 
+        model.multdof3_Dinv[i] =
           (model.multdof3_S[i].transpose() * model.multdof3_U[i]).inverse();
 #endif
         //      LOG << "mCustomJoints[kI]->u[" << i << "] = "
@@ -697,7 +697,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
             - ( model.multdof3_U[i]
                 * model.multdof3_Dinv[i]
                 * model.multdof3_U[i].transpose());
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
           model.IA[lambda].noalias() +=
             model.X_lambda[i].toMatrixTranspose()
             * Ia
@@ -713,7 +713,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
         unsigned int dofI   = model.mCustomJoints[kI]->mDoFCount;
         model.mCustomJoints[kI]->U = model.IA[i] * model.mCustomJoints[kI]->S;
 
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
         model.mCustomJoints[kI]->Dinv = (model.mCustomJoints[kI]->S.transpose()
             * model.mCustomJoints[kI]->U
             ).inverse().eval();
@@ -727,11 +727,11 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
         unsigned int lambda = model.lambda[i];
 
         if (lambda != 0) {
-          SpatialMatrix Ia = model.IA[i] 
+          SpatialMatrix Ia = model.IA[i]
             - ( model.mCustomJoints[kI]->U
                 * model.mCustomJoints[kI]->Dinv
                 * model.mCustomJoints[kI]->U.transpose());
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
           model.IA[lambda].noalias() += model.X_lambda[i].toMatrixTranspose()
             * Ia
             * model.X_lambda[i].toMatrix();
@@ -757,7 +757,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
       if (lambda != 0) {
         SpatialVector pa = model.pA[i] + model.U[i] * model.u[i] / model.d[i];
 
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
         model.pA[lambda].noalias() += model.X_lambda[i].applyTranspose(pa);
 #else
         model.pA[lambda] += model.X_lambda[i].applyTranspose(pa);
@@ -771,7 +771,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
       Vector3d tau_temp ( Tau[q_index],
           Tau[q_index + 1],
           Tau[q_index + 2]);
-      model.multdof3_u[i] = tau_temp 
+      model.multdof3_u[i] = tau_temp
         - model.multdof3_S[i].transpose()*model.pA[i];
       //      LOG << "multdof3_u[" << i << "] = "
       // << model.multdof3_u[i].transpose() << std::endl;
@@ -783,7 +783,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
           * model.multdof3_Dinv[i]
           * model.multdof3_u[i];
 
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
         model.pA[lambda].noalias() +=
           model.X_lambda[i].applyTranspose(pa);
 #else
@@ -800,7 +800,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
       for(int z=0; z<dofI;++z){
         tau_temp(z) = Tau[q_index+z];
       }
-      model.mCustomJoints[kI]->u = 
+      model.mCustomJoints[kI]->u =
         tau_temp - ( model.mCustomJoints[kI]->S.transpose()* model.pA[i]);
       //      LOG << "mCustomJoints[kI]->u"
       // << model.mCustomJoints[kI]->u.transpose() << std::endl;
@@ -812,7 +812,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
               * model.mCustomJoints[kI]->Dinv
               * model.mCustomJoints[kI]->u);
 
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
         model.pA[lambda].noalias() +=
           model.X_lambda[i].applyTranspose(pa);
 #else
@@ -840,7 +840,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
       model.a[i]     = model.a[i] + model.S[i] * QDDot[q_index];
     } else if (model.mJoints[i].mDoFCount == 3
         && model.mJoints[i].mJointType != JointTypeCustom) {
-      Vector3d qdd_temp = 
+      Vector3d qdd_temp =
         model.multdof3_Dinv[i] * (model.multdof3_u[i]
             - model.multdof3_U[i].transpose()*model.a[i]);
 
@@ -853,7 +853,7 @@ RBDL_DLLAPI void CalcMInvTimesTau ( Model &model,
       unsigned int dofI   = model.mCustomJoints[kI]->mDoFCount;
 
       VectorNd qdd_temp = model.mCustomJoints[kI]->Dinv
-        * (  model.mCustomJoints[kI]->u 
+        * (  model.mCustomJoints[kI]->u
             - model.mCustomJoints[kI]->U.transpose() * model.a[i]);
 
       for(int z=0; z<dofI;++z){

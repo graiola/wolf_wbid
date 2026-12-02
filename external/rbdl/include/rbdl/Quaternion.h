@@ -9,6 +9,7 @@
 #define RBDL_QUATERNION_H
 
 #include <cmath>
+#include <cassert>
 
 namespace RigidBodyDynamics {
 
@@ -110,7 +111,7 @@ class Quaternion : public Vector4d {
     }
 
     static Quaternion fromZYXAngles (const Vector3d &zyx_angles) {
-      return Quaternion::fromAxisAngle (Vector3d (1., 0., 0.), zyx_angles[2]) 
+      return Quaternion::fromAxisAngle (Vector3d (1., 0., 0.), zyx_angles[2])
         * Quaternion::fromAxisAngle (Vector3d (0., 1., 0.), zyx_angles[1])
         * Quaternion::fromAxisAngle (Vector3d (0., 0., 1.), zyx_angles[0]);
     }

@@ -35,6 +35,8 @@ public:
           const IDVariables& vars,
           const double& period = 0.001);
 
+  ~ComImpl() override { stopSpinner(); }
+
   virtual void registerReconfigurableVariables() override;
 
   void activateRuntimeInterfaces() override { TaskRosHandler<wolf_msgs::msg::ComTask>::startSpinner(); }

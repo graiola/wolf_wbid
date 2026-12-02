@@ -18,34 +18,25 @@ SET ( URDFREADER_SOURCES
 SET (RBDL_USE_ROS_URDF_LIBRARY FALSE)
 SET (URDFREADER_COMPILE_DEFINITIONS "")
 
-IF (DEFINED ENV{ROS_ROOT})
-	MESSAGE (STATUS "ROS found: $ENV{ROS_ROOT}")
-	find_package(catkin REQUIRED COMPONENTS urdf)
-	SET (RBDL_USE_ROS_URDF_LIBRARY ON)
-	include_directories(${catkin_INCLUDE_DIRS})
-ELSE ()
-	find_package(urdf QUIET)
-	if (urdf_FOUND)
-		MESSAGE (STATUS "ROS 2 urdf package found, using system URDF parser")
-		SET (RBDL_USE_ROS_URDF_LIBRARY ON)
-	else ()
-		find_package(urdfdom_headers QUIET)
-		find_package(urdfdom QUIET)
-		if (urdfdom_headers_FOUND AND urdfdom_FOUND)
-			MESSAGE (STATUS "urdfdom found, using system URDF parser")
-			SET (RBDL_USE_ROS_URDF_LIBRARY ON)
-		endif ()
-	endif ()
-ENDIF ()
+find_package(urdf QUIET)
+if (urdf_FOUND)
+  MESSAGE (STATUS "ROS 2 urdf package found, using system URDF parser")
+  SET (RBDL_USE_ROS_URDF_LIBRARY ON)
+else ()
+  find_package(urdfdom_headers QUIET)
+  find_package(urdfdom QUIET)
+  if (urdfdom_headers_FOUND AND urdfdom_FOUND)
+    MESSAGE (STATUS "urdfdom found, using system URDF parser")
+    SET (RBDL_USE_ROS_URDF_LIBRARY ON)
+  endif ()
+endif ()
 
 IF (RBDL_USE_ROS_URDF_LIBRARY)
 	LIST(APPEND URDFREADER_COMPILE_DEFINITIONS RBDL_USE_ROS_URDF_LIBRARY)
 	SET (URDFREADER_DEPENDENCIES
 		rbdl
 		)
-	if (DEFINED ENV{ROS_ROOT})
-		LIST (APPEND URDFREADER_DEPENDENCIES ${urdf_LIBRARIES})
-	elseif (TARGET urdf::urdf)
+	if (TARGET urdf::urdf)
 		LIST (APPEND URDFREADER_DEPENDENCIES urdf::urdf)
 	elseif (TARGET urdfdom::urdf_parser)
 		LIST (APPEND URDFREADER_DEPENDENCIES
@@ -57,13 +48,13 @@ IF (RBDL_USE_ROS_URDF_LIBRARY)
 ELSE()
 	SET (URDFREADER_SOURCES
 		${URDFREADER_SOURCES}
-		thirdparty/urdf/urdfdom/urdf_parser/src/check_urdf.cpp	
+		thirdparty/urdf/urdfdom/urdf_parser/src/check_urdf.cpp
 		thirdparty/urdf/urdfdom/urdf_parser/src/pose.cpp
 		thirdparty/urdf/urdfdom/urdf_parser/src/model.cpp
 		thirdparty/urdf/urdfdom/urdf_parser/src/link.cpp
 		thirdparty/urdf/urdfdom/urdf_parser/src/joint.cpp
 		thirdparty/urdf/urdfdom/urdf_parser/include/urdf_parser/urdf_parser.h
-		thirdparty/urdf/urdfdom_headers/urdf_exception/include/urdf_exception/exception.h	
+		thirdparty/urdf/urdfdom_headers/urdf_exception/include/urdf_exception/exception.h
 		thirdparty/urdf/urdfdom_headers/urdf_model/include/urdf_model/pose.h
 		thirdparty/urdf/urdfdom_headers/urdf_model/include/urdf_model/model.h
 		thirdparty/urdf/urdfdom_headers/urdf_model/include/urdf_model/link.h

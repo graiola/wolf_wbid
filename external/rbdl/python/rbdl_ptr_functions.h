@@ -12,7 +12,7 @@
  */
 
 #include <rbdl/rbdl_math.h>
-#include <rbdl/Dynamics.h> 
+#include <rbdl/Dynamics.h>
 
 namespace RigidBodyDynamics {
 
@@ -42,7 +42,7 @@ namespace Math {
 RBDL_DLLAPI inline VectorNdRef VectorFromPtr (double *ptr, unsigned int n) {
 #ifdef RBDL_USE_SIMPLE_MATH
 	return SimpleMath::Map<VectorNd> (ptr, n, 1);
-#elif defined EIGEN_CORE_H
+#elif !defined(RBDL_USE_SIMPLE_MATH)
 	return Eigen::Map<VectorNd> (ptr, n, 1);
 #else
 	std::cerr << __func__ << " not defined for used math library!" << std::endl;
@@ -54,7 +54,7 @@ RBDL_DLLAPI inline VectorNdRef VectorFromPtr (double *ptr, unsigned int n) {
 RBDL_DLLAPI inline MatrixNdRef MatrixFromPtr (double *ptr, unsigned int rows, unsigned int cols, bool row_major = true) {
 #ifdef RBDL_USE_SIMPLE_MATH
 	return SimpleMath::Map<MatrixNd> (ptr, rows, cols);
-#elif defined EIGEN_CORE_H
+#elif !defined(RBDL_USE_SIMPLE_MATH)
 #ifdef PTR_DATA_ROW_MAJOR
 	return Eigen::Map<MatrixNdRowMaj> (ptr, rows, cols);
 #else
@@ -76,7 +76,7 @@ void UpdateKinematicsCustomPtr (Model &model,
 		const double *qddot_ptr
 		) {
 	LOG << "-------- " << __func__ << " --------" << std::endl;
-	
+
 	using namespace RigidBodyDynamics::Math;
 
 	unsigned int i;
@@ -284,7 +284,7 @@ void CalcBodySpatialJacobianPtr (
 		} else {
 			G.block(0,q_index,6,1) = base_to_body.apply(model.X_base[j].inverse().apply(model.S[j]));
 		}
-	
+
 		j = model.lambda[j];
 	}
 }
@@ -299,7 +299,7 @@ void InverseDynamicsPtr (
 		std::vector<Math::SpatialVector> *f_ext
 		) {
 	LOG << "-------- " << __func__ << " --------" << std::endl;
-	
+
 	using namespace RigidBodyDynamics::Math;
 
 	VectorNdRef Q = VectorFromPtr(const_cast<double*>(q_ptr), model.q_size);
@@ -330,7 +330,7 @@ void InverseDynamicsPtr (
 			model.a[i] = model.X_lambda[i].apply(model.a[lambda]) + model.c[i] + model.multdof3_S[i] * Vector3d (QDDot[q_index], QDDot[q_index + 1], QDDot[q_index + 2]);
 		} else {
 			model.a[i] = model.X_lambda[i].apply(model.a[lambda]) + model.c[i] + model.S[i] * QDDot[q_index];
-		}	
+		}
 
 		if (!model.mBodies[i].mIsVirtual) {
 			model.f[i] = model.I[i] * model.a[i] + crossf(model.v[i],model.I[i] * model.v[i]);
@@ -363,7 +363,7 @@ void NonlinearEffectsPtr (
 		const double *tau_ptr
 		) {
 	LOG << "-------- " << __func__ << " --------" << std::endl;
-	
+
 	using namespace RigidBodyDynamics::Math;
 
 	VectorNdRef Q = VectorFromPtr(const_cast<double*>(q_ptr), model.q_size);
@@ -501,7 +501,7 @@ void ForwardDynamicsPtr (
 		std::vector<Math::SpatialVector> *f_ext
 		) {
 	LOG << "-------- " << __func__ << " --------" << std::endl;
-	
+
 	using namespace RigidBodyDynamics::Math;
 
 	VectorNdRef&& Q = VectorFromPtr(const_cast<double*>(q_ptr), model.q_size);
@@ -562,7 +562,7 @@ void ForwardDynamicsPtr (
 
 		if (model.mJoints[i].mDoFCount == 3) {
 			model.multdof3_U[i] = model.IA[i] * model.multdof3_S[i];
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
 			model.multdof3_Dinv[i] = (model.multdof3_S[i].transpose() * model.multdof3_U[i]).inverse().eval();
 #else
 			model.multdof3_Dinv[i] = (model.multdof3_S[i].transpose() * model.multdof3_U[i]).inverse();
@@ -576,7 +576,7 @@ void ForwardDynamicsPtr (
 			if (lambda != 0) {
 				SpatialMatrix Ia = model.IA[i] - model.multdof3_U[i] * model.multdof3_Dinv[i] * model.multdof3_U[i].transpose();
 				SpatialVector pa = model.pA[i] + Ia * model.c[i] + model.multdof3_U[i] * model.multdof3_Dinv[i] * model.multdof3_u[i];
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
 				model.IA[lambda].noalias() += model.X_lambda[i].toMatrixTranspose() * Ia * model.X_lambda[i].toMatrix();
 				model.pA[lambda].noalias() += model.X_lambda[i].applyTranspose(pa);
 #else
@@ -595,7 +595,7 @@ void ForwardDynamicsPtr (
 			if (lambda != 0) {
 				SpatialMatrix Ia = model.IA[i] - model.U[i] * (model.U[i] / model.d[i]).transpose();
 				SpatialVector pa = model.pA[i] + Ia * model.c[i] + model.U[i] * model.u[i] / model.d[i];
-#ifdef EIGEN_CORE_H
+#ifndef RBDL_USE_SIMPLE_MATH
 				model.IA[lambda].noalias() += model.X_lambda[i].toMatrixTranspose() * Ia * model.X_lambda[i].toMatrix();
 				model.pA[lambda].noalias() += model.X_lambda[i].applyTranspose(pa);
 #else

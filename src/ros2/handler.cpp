@@ -17,7 +17,6 @@ TaskRosHandler<Msg_type>::TaskRosHandler(const std::string& task_name, const std
       task_name,
       wolf_controller_utils::controller_namespace(robot_name));
 
-  //ddr_server_ = std::make_shared<ddynamic_reconfigure::DDynamicReconfigure>(this);
   // Use a plain ROS 2 publisher for task diagnostics. The Humble realtime publisher
   // path has proven unstable here and these topics are not control-critical.
   pub_ = task_nh_->create_publisher<Msg_type>(task_name, 4);
