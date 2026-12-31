@@ -5,15 +5,13 @@
 #include <algorithm>
 #include <cmath>
 
-// Your solver is in namespace Eigen and provides solve_quadprog(MatrixXd&, VectorXd&, ...)
-#include <eiquadprog.hpp>   // <-- put here the real header name you showed
+#include <eiquadprog.hpp>
 
 namespace wolf_wbid {
 
 EiQuadProgSolver::EiQuadProgSolver()
 {
-  // Default: same spirit as legacy backend
-  // (base numerical regularisation)
+  // Default diagonal regularisation.
   eps_reg_ = 1.0 * BASE_REGULARISATION;
 }
 
@@ -23,9 +21,8 @@ void EiQuadProgSolver::setEpsRegularisation(double eps)
     throw std::runtime_error("EiQuadProgSolver: negative eps not allowed");
   }
 
-  // Keep the same "multiplier * BASE_REGULARISATION" convention,
-  // but avoid going below BASE_REGULARISATION if eps > 0.
-  // eps == 0 -> disable (numerically risky, but explicit).
+  // Positive eps scales BASE_REGULARISATION with that value as a lower bound.
+  // Zero explicitly disables diagonal regularisation.
   if(eps == 0.0) {
     eps_reg_ = 0.0;
   } else {

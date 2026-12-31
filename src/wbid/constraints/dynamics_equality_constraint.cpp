@@ -56,70 +56,7 @@ bool DynamicsEqualityConstraint::disableContact(const std::string& contact_link)
   return true;
 }
 
-/*void DynamicsEqualityConstraint::update(const Eigen::VectorXd& x)
-{
-  // 1) get B(q), h(q,qd)
-  robot_.getInertiaMatrix(B_);
-  robot_.computeNonlinearTerm(h_);
-
-  if(B_.rows() < 6 || B_.cols() < 6 || h_.size() < 6)
-    throw std::runtime_error("DynamicsEqualityConstraint: robot model seems not floating-base (missing 6 dofs)");
-
-  Bu_ = B_.topRows(6);
-  hu_ = h_.head(6);
-
-  // 2) Build equality: Bu*qddot + hu + sum( -Jf * wrench_i ) = 0
-  // => A*x = b with b = -hu, A = [Bu, (-Jf * S_point)].
-  A_.setZero();
-
-  const auto& qb = vars_.qddotBlock();
-  A_.block(0, qb.offset, 6, qb.dim) = Bu_;
-
-  for(size_t i = 0; i < contacts_.size(); ++i)
-  {
-    if(!enabled_[i]) continue;
-
-    const std::string& c = contacts_[i];
-    if(!vars_.hasContact(c)) continue;
-
-    robot_.getJacobian(c, Jtmp_); // 6 x n (world), like OpenSoT
-
-    if(Jtmp_.rows() < 6 || Jtmp_.cols() < 6)
-      throw std::runtime_error("DynamicsEqualityConstraint: Jacobian too small for contact " + c);
-
-    //// OpenSoT:
-    ////   _Jf = _Jtmp.block<6,6>(0,0).transpose();
-    //Eigen::Matrix<double,6,6> Jf = Jtmp_.block<6,6>(0,0).transpose();
-
-    //// POINT_CONTACT: wrench = [0; f] (assuming [tau; force])
-    //// so (-Jf) * wrench = (-Jf.rightCols(3)) * f
-    //Eigen::Matrix<double,6,3> Jf_point = Jf.rightCols<3>();   // if [tau;force]
-    //// If your wrench ordering is [force;tau], then use leftCols<3>() instead:
-    ////Eigen::Matrix<double,6,3> Jf_point = Jf.leftCols<3>();
-
-    //const auto& cb = vars_.contactBlock(c); // dim=3
-    //A_.block(0, cb.offset, 6, 3).noalias() += (-Jf_point);
-
-
-    // OpenSoT-style Jf
-    Eigen::Matrix<double,6,6> Jf = Jtmp_.block<6,6>(0,0).transpose();
-
-    // POINT_CONTACT embedding: wrench6 = [f; 0]  (force first, torque last)
-    Eigen::Matrix<double,6,3> S_point;
-    S_point.setZero();
-    S_point.block<3,3>(0,0).setIdentity();
-
-    // Contribution: (-Jf) * (S_point * f) = (-(Jf*S_point)) * f
-    Eigen::Matrix<double,6,3> Jf_point = -(Jf * S_point);
-
-    const auto& cb = vars_.contactBlock(c); // dim=3
-    A_.block(0, cb.offset, 6, 3).noalias() += Jf_point;
-  }
-
-  // b = -hu
-  lA_ = -hu_;
-  uA_ = -hu_;
-}*/
+// Assemble the six unactuated dynamics rows for point contacts.
 
 void DynamicsEqualityConstraint::update(const Eigen::VectorXd& /*x*/)
 {

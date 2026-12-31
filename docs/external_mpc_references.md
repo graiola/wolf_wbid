@@ -25,14 +25,9 @@ The `wolf_controller/postural` telemetry topic publishes
 `wolf_msgs/msg/PosturalTask` with exactly one entry per named actuated joint,
 including arm joints when present. All six position, velocity, reference and
 error arrays use the same name-to-model index mapping as the reference receiver.
-Floating-base rows are excluded. Previously, this message paired actuated names
-with the first generalized-coordinate rows and appended six empty names, so its
-named reference values did not describe the task values applied by WBID.
-For a quadruped with twelve leg joints, these arrays now contain twelve entries;
-arm joints add their own named entries. Consumers that assumed eighteen
-generalized-coordinate entries must read the actuated values by `message.name`
-instead. This corrects the published data layout without changing the ROS
-message definition.
+Floating-base rows are excluded. For a quadruped with twelve leg joints, these arrays contain twelve entries;
+additional actuated joints add their own named entries. Consumers map each
+value by `message.name`, not by generalized-coordinate index.
 
 ## Cartesian and force references
 
@@ -63,9 +58,8 @@ force variables must be zero because the floating-base dynamics exclude those
 contacts while torque reconstruction reads the full force vector. These bound
 objects participate in both constraint stacks, with different activation:
 WPG retains its configured stance minimum and force limits; EXT activates only
-the zero bounds for released contacts. EXT stance forces retain their previous
-friction-cone constraints without adopting WPG's positive force minimum or
-finite force caps. An all-stance schedule is represented by four enabled contacts.
+the zero bounds for released contacts. EXT stance forces use friction-cone constraints without WPG's positive force
+minimum or finite force caps. An all-stance schedule is represented by four enabled contacts.
 
 `externalMpcReferencesReady()` checks the accepted receipt generation and age of
 each of the ten channels. A contact heartbeat cannot conceal a missing or stale
@@ -87,7 +81,7 @@ checks missing and stale individual channels, reset/callback generation races,
 Cartesian quaternion validity and point-force frame validation. Both are
 standalone C++17 tests; the second also needs Eigen. Full task execution and
 contact transitions require the coordinated ROS 2 build and simulation
-validation described in `wolf_planner`'s migration plan.
+validation. See the [planner/controller integration tests](https://github.com/graiola/wolf_planner/tree/master/tests/ros2_controller).
 
 In ROS 2 builds, `test/postural_telemetry_test.cpp` checks the actual message
 assembly used by `PosturalImpl::publish()`: shuffled generalized indices, six

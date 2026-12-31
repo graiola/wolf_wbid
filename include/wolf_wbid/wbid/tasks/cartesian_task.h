@@ -83,7 +83,7 @@ public:
   void setKd(const Eigen::Matrix<double,6,6>& Kd6) { TaskBase::setKd(Kd6); }
 
 protected:
-  // Adapt these hooks if your QuadrupedRobot backend uses different APIs.
+  // Model access hooks for the Cartesian task.
   virtual void getJacobian6(const std::string& link, Eigen::MatrixXd& J6) const;
   virtual void getJacobianDotTimesQdot6(const std::string& link,
                                         Eigen::Matrix<double,6,1>& Jdot_qdot) const;

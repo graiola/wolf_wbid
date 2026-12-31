@@ -66,14 +66,14 @@ public:
   const Eigen::VectorXd& posError() const { return e_q_; }
   const Eigen::VectorXd& velError() const { return e_qd_; }
 
-  // optional helper used by your wrapper (computeCost(x))
+  // Evaluate the task cost for a candidate inverse-dynamics solution.
   double computeCost(const Eigen::VectorXd& x) const;
 
   void update() override;
   bool reset() override;
 
 protected:
-  // adapt to your QuadrupedRobot API
+  // Model access hooks for joint state and names.
   virtual void getJointPosition(Eigen::VectorXd& q) const;
   virtual void getJointVelocity(Eigen::VectorXd& qd) const;
   virtual std::vector<std::string> getJointNames() const;

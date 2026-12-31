@@ -57,7 +57,7 @@ void WrenchTask::update()
 {
   // A is a scaled selector, b is the scaled reference.
   // (No need to read x here; IDProblem uses A,b,wDiag to build H,g.)
-  // Use lambda1 as an extra gain (legacy behavior).
+  // Positive lambda1 scales both the selector and the reference; otherwise use unity.
   double gain = getLambda1();
   if(!(gain > 0.0)) gain = 1.0;
 

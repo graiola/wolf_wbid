@@ -114,7 +114,7 @@ void CartesianTask::getLinkPoseInWorld(const std::string& link, Eigen::Affine3d&
     return;
   }
 
-  // Use the existing QuadrupedRobot API (same used in the old implementation)
+  // Resolve the link pose in world coordinates through the robot model.
   if(!robot_.getPose(link, T_W_L))
   {
     T_W_L.setIdentity();
@@ -134,7 +134,7 @@ void CartesianTask::update()
 
   static constexpr const char* kWorldName = "world";
 
-  // --- Read current pose / Jacobian / twist / Jdot*qdot using the same APIs as the old code
+  // Resolve current pose, Jacobian, twist and Jdot*qdot.
   Eigen::Affine3d pose_current = Eigen::Affine3d::Identity();
   Eigen::MatrixXd& J6 = J6_;          // 6 x nj (preallocated)
   Eigen::Matrix<double,6,1> vel_current; vel_current.setZero();
@@ -201,7 +201,7 @@ void CartesianTask::update()
          (R_err(0,2) - R_err(2,0)),
          (R_err(1,0) - R_err(0,1));
 
-  // orientation_gain_ was a member in the old code; keep default gain=1.0 here
+  // Orientation error uses the skew-symmetric part of the rotation error.
   pose_error.tail<3>() = 0.5 * vee;
 
   // --- Velocity error
@@ -210,8 +210,7 @@ void CartesianTask::update()
   if(getKp().rows() != 6 || getKp().cols() != 6 || getKd().rows() != 6 || getKd().cols() != 6)
     throw std::runtime_error("CartesianTask::update(): Kp/Kd must be 6x6");
 
-  // Feedforward terms existed in the old implementation (acc_ref_, virtual_force_ref_).
-  // If your current header does not store them, treat them as zero (still stable/consistent).
+  // This Cartesian task does not expose acceleration or virtual-force feedforward; both terms are zero.
   const Eigen::Matrix<double,6,1> acc_ref = Eigen::Matrix<double,6,1>::Zero();
   const Eigen::Matrix<double,6,1> f_virtual = Eigen::Matrix<double,6,1>::Zero();
 

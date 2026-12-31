@@ -15,24 +15,22 @@ and planner. The following source-build checks are for maintainers inside a
 prepared builder/development container:
 
 ```bash
-colcon build --packages-up-to wolf_wbid
+colcon build --packages-up-to wolf_wbid --cmake-args -DBUILD_TESTING=ON
 source install/setup.bash
 colcon test --packages-select wolf_wbid
 # Optional additional solver:
 colcon build --packages-select wolf_wbid --cmake-args -DWOLF_WBID_ENABLE_EIQUADPROG=ON
 ```
 
-ROS 1 wrappers/build paths and the RT GUI/logger dependencies are removed.
 ROS 2 transport depends on the standard TF, message, service, parameter and
 interactive-marker packages plus `wolf_msgs` and `wolf_controller_utils`.
 RBDL and qpOASES remain in `external/` with their original attribution and
 licenses. The local RBDL build uses the ROS 2/system URDF parser and Eigen's
 imported CMake target. Compatibility edits avoid Eigen private APIs and use the
 RBDL math-backend flag instead of Eigen's internal header guard.
-The embedded RBDL copy no longer creates standalone CPack/Debian package targets;
-its libraries, headers and pkg-config metadata still install with WBID for the
-application image. The upstream license and historical documentation remain
-unchanged.
+The embedded RBDL libraries, headers and pkg-config metadata install with WBID
+for the application image. The vendored sources retain their original licenses
+and attribution.
 
 Interactive-marker visuals use the robot's local URDF geometry, including visual
 origins and fixed-joint transforms. They never block construction on TF or share

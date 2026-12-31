@@ -438,7 +438,7 @@ void IDProblem::activateExternalReferences(bool activate)
 
 void IDProblem::reset()
 {
-  // Wrapper reset (kept as in your pattern)
+  // Refresh task state before resetting each reference.
   for(auto& kv : arms_)     { kv.second->update(); kv.second->reset(); }
   for(auto& kv : feet_)     { kv.second->update(); kv.second->reset(); }
   for(auto& kv : wrenches_) { kv.second->update(); kv.second->reset(); }
