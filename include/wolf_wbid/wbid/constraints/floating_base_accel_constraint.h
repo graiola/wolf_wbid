@@ -18,7 +18,7 @@ namespace wolf_wbid {
 /**
  * Constraint on selected floating-base accelerations inside qddot block.
  *
- * Base ordering assumed (as in your debug print):
+ * Floating-base generalized acceleration ordering:
  *   qddot_base = [x y z roll pitch yaw]
  *
  * You provide a list of indices in [0..5] to constrain.

@@ -93,7 +93,7 @@ void AngularMomentumTask::update()
 
   // 4) Tracking law:
   //    Ldot_ref = Ldot_d + lambda * K * (L_d - L)
-  //    Use TaskBase::lambda1_ as the legacy scalar lambda.
+  //    TaskBase::lambda1_ supplies the scalar tracking gain.
   const double lambda = lambda1_;
   Ldot_ref_ = Ldot_d_ + lambda * (K_ * (L_d_ - L_ang_));
 

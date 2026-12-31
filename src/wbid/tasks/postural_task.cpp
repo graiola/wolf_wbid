@@ -180,7 +180,7 @@ void PosturalTask::update()
   }
   else
   {
-    // Force-mode gains: map the PD term through inverse inertia (as in the old implementation).
+    // Force-mode gains: map the PD term through inverse inertia.
     robot_.getInertiaInverse(Mi_);
     if(Mi_.rows() != n_ || Mi_.cols() != n_)
       throw std::runtime_error("PosturalTask::update(): inertia inverse size mismatch");
@@ -197,9 +197,7 @@ void PosturalTask::update()
   // Task: qddot ~= qdd_des  ->  A x = b with A selecting qddot block
   b_ = qdd_des_;
 
-  // OpenSoT-like: if you want "one-shot" velocity reference, reset it here.
-  // (Keep/remove depending on how your wrapper uses qd_ref_.)
-  // qd_ref_.setZero(n_);
+  // Velocity reference persists across updates until replaced or reset.
 }
 
 

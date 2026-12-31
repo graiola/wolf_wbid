@@ -59,7 +59,7 @@ public:
   void setKd(const Eigen::Matrix3d& Kd3) { TaskBase::setKd(Kd3); }
 
 protected:
-  // adapt to your QuadrupedRobot API
+  // Model access hooks for CoM position, velocity and Jacobian.
   virtual void getCOM(Eigen::Vector3d& p_W) const;
   virtual void getCOMVelocity(Eigen::Vector3d& v_W) const;
   virtual void getCOMJacobian(Eigen::MatrixXd& Jcom) const;
