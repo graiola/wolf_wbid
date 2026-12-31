@@ -49,7 +49,8 @@ public:
             const std::string& base_link,
             const IDVariables& vars,
             const double& period = 0.001,
-            const bool& use_mesh = true);
+            const bool& use_mesh = true,
+            const std::atomic<std::int64_t>* arm_reference_time = nullptr);
 
   ~CartesianImpl() override { stopSpinner(); }
 
@@ -69,6 +70,7 @@ public:
 protected:
   void applyExternalKnobs() override;
   void applyExternalReference() override;
+  void applyArmReference();
 
   void makeMarker(const std::string &distal_link, const std::string &base_link, unsigned int interaction_mode, bool show);
 
@@ -118,6 +120,11 @@ private:
    * @brief is_continuous_ True if the poses are directly given to the task
    */
   bool is_continuous_;
+  const std::atomic<std::int64_t>* arm_reference_time_;
+  const std::string arm_base_frame_;
+  bool arm_tracking_{false};
+  std::uint64_t last_arm_generation_{0};
+  std::int64_t last_arm_stamp_{0};
 
   /**
    * @brief waypoints_ Stores all the waypoints, excluding the initial position
@@ -182,6 +189,7 @@ private:
     Eigen::Vector6d twist{Eigen::Vector6d::Zero()};
     std::string frame;
     std::uint64_t generation{0};
+    std::int64_t stamp{0};
   };
   realtime_tools::RealtimeBuffer<CartesianReference> reference_buffer_;
 

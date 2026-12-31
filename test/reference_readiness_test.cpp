@@ -48,5 +48,12 @@ int main() {
   require(wolf_wbid::validPointForceReference(zero, zero, "world"), "World point force rejected");
   require(!wolf_wbid::validPointForceReference(zero, zero, "base"), "Local force silently interpreted in world");
   require(!wolf_wbid::validPointForceReference(invalid_position, zero, "world"), "NaN force accepted");
+  require(wolf_wbid::validArmReferenceStamp(1000, 1200, 250), "Fresh arm stamp rejected");
+  require(!wolf_wbid::validArmReferenceStamp(1000, 1251, 250), "Stale arm stamp accepted");
+  require(!wolf_wbid::validArmReferenceStamp(1000, 999, 250), "Future arm stamp accepted without tolerance");
+  require(wolf_wbid::validArmReferenceStamp(1000, 999, 250, 1), "Sub-cycle arm clock skew rejected");
+  require(!wolf_wbid::validArmReferenceStamp(1000, 998, 250, 1), "Future tolerance exceeded");
+  require(!wolf_wbid::validArmReferenceStamp(0, 1200, 250), "Missing arm stamp accepted");
+  require(!wolf_wbid::validArmReferenceStamp(1000, 0, 250), "Uninitialized control clock accepted");
   std::cout << "Reference readiness and validation tests passed\n";
 }

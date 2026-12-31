@@ -77,6 +77,7 @@ IDProblem::~IDProblem() = default;
 void IDProblem::init(const std::string& robot_name, const double& dt)
 {
   if(initialized_) return;
+  nominal_period_ = dt;
 
   // Variables: qddot + point-contact forces
   vars_ = std::make_unique<IDVariables>(
@@ -108,8 +109,40 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
     feet_[fn]->activateRuntimeInterfaces();
   }
 
-  // Arms cartesian tasks (external references by default)
-  for(const auto& ee : ee_names_) {
+  // The SRDF parser lists each arm and its tip in the same order.
+  const auto& arm_names = model_->getArmNames();
+  if (arm_names.size() != ee_names_.size()) {
+    throw std::invalid_argument("Each arm must declare one end-effector chain");
+  }
+  Eigen::VectorXd position_min, position_max, velocity_max;
+  if (!arm_names.empty() &&
+      (!model_->getJointLimits(position_min, position_max) ||
+       !model_->getVelocityLimits(velocity_max) ||
+       position_min.size() != model_->getJointNum() ||
+       position_max.size() != model_->getJointNum() ||
+       velocity_max.size() != model_->getJointNum())) {
+    throw std::invalid_argument("Unable to read complete model limits for the arm");
+  }
+  arm_position_only_.resize(arm_names.size());
+  for (std::size_t arm = 0; arm < arm_names.size(); ++arm) {
+    const auto& ee = ee_names_[arm];
+    // An underactuated arm uses a translation objective. Full-rank translation
+    // and feasible workspace still depend on the arm's current configuration.
+    const auto& indices = model_->getLimbJointsIds(arm_names[arm]);
+    if (indices.empty()) {
+      throw std::invalid_argument("Arm has no actuated joints: " + arm_names[arm]);
+    }
+    arm_position_only_[arm] = indices.size() < 6;
+    for (const auto index : indices) {
+      if (index < FLOATING_BASE_DOFS || index >= static_cast<unsigned int>(model_->getJointNum())) {
+        throw std::invalid_argument("Invalid actuator coordinate for arm " + arm_names[arm]);
+      }
+      const JointStepLimits limits{position_min(index), position_max(index), velocity_max(index)};
+      if (!limits.valid()) {
+        throw std::invalid_argument("Invalid actuator limits for arm " + arm_names[arm]);
+      }
+      arm_joint_limits_.insert_or_assign(index, limits);
+    }
     arms_[ee] = std::make_shared<CartesianImpl>(
       robot_name, ee,
       *model_,
@@ -117,12 +150,17 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
       base_link,
       *vars_,
       dt,
-      false
+      false,
+      &arm_reference_time_
     );
     arms_[ee]->setGainType(CartesianTask::GainType::Acceleration);
     arms_[ee]->setLambda(1., 1.);
-    arms_[ee]->OPTIONS.set_ext_reference = true;
     arms_[ee]->loadParams();
+    if (arm_position_only_[arm]) {
+      // With acceleration gains the omitted angular error cannot enter the
+      // translation objective through operational-space inertia.
+      arms_[ee]->setGainType(CartesianTask::GainType::Acceleration);
+    }
     arms_[ee]->registerReconfigurableVariables();
     arms_[ee]->activateRuntimeInterfaces();
   }
@@ -301,6 +339,7 @@ void IDProblem::setControlMode(mode_t mode)
 
   if(control_mode_ != mode) {
     control_mode_ = mode;
+    if (mode == EXT) setArmReferencesEnabled(false);
     change_control_mode_ = true;
   } else {
     change_control_mode_ = false;
@@ -364,6 +403,22 @@ void IDProblem::invalidateExternalReferences()
   }
   waist_->invalidateExternalReference();
   postural_->invalidateExternalReference();
+  setArmReferencesEnabled(false);
+  setArmReferenceTime(0);
+}
+
+void IDProblem::setArmReferenceTime(std::int64_t time_ns)
+{
+  if (!arms_.empty()) arm_reference_time_.store(time_ns, std::memory_order_release);
+}
+
+void IDProblem::setArmReferencesEnabled(bool enabled)
+{
+  for (const auto& arm : arms_) {
+    const auto& task = arm.second;
+    task->OPTIONS.set_ext_reference.store(enabled, std::memory_order_release);
+    if (!enabled) task->invalidateExternalReference();
+  }
 }
 
 void IDProblem::setSolver(std::unique_ptr<IQPSolver> solver)
@@ -760,12 +815,21 @@ void IDProblem::applyConstraintContributions(QPProblem& qp,
   }
 }
 
-bool IDProblem::buildQP(QPProblem& qp)
+bool IDProblem::buildQP(QPProblem& qp, double period)
 {
   if(qp.n() != vars_->size() || qp.m() != qp_m_max_)
     throw std::runtime_error("IDProblem::buildQP(): QP workspace not initialized");
 
   setDefaultBounds(qp);
+  const auto& positions = model_->getJointPositions();
+  const auto& velocities = model_->getJointVelocities();
+  const auto& acceleration = vars_->qddotBlock();
+  for (const auto& [index, limits] : arm_joint_limits_) {
+    const auto column = acceleration.offset + index;
+    if (!limits.accelerationBounds(positions(index), velocities(index), period, qp.l(column), qp.u(column))) {
+      return false;
+    }
+  }
 
   qp.H.setZero();
   qp.g.setZero();
@@ -794,10 +858,13 @@ bool IDProblem::buildQP(QPProblem& qp)
     addLeastSquaresRows(qp, t.A(), t.b(), t.wDiag(), kRowsXYZ.data(), static_cast<int>(kRowsXYZ.size()));
   }
 
-  // Arms: full 6D
-  for(const auto& ee : ee_names_) {
-    const auto& t = *arms_.at(ee);
-    addLeastSquaresTerm(qp, t.A(), t.b(), t.wDiag());
+  for (std::size_t arm = 0; arm < ee_names_.size(); ++arm) {
+    const auto& t = *arms_.at(ee_names_[arm]);
+    if (arm_position_only_[arm]) {
+      addLeastSquaresRows(qp, t.A(), t.b(), t.wDiag(), kRowsXYZ.data(), static_cast<int>(kRowsXYZ.size()));
+    } else {
+      addLeastSquaresTerm(qp, t.A(), t.b(), t.wDiag());
+    }
   }
 
   if(mode == EXT) {
@@ -880,6 +947,11 @@ bool IDProblem::computeTauFromSolution(const Eigen::VectorXd& x, Eigen::VectorXd
 
 bool IDProblem::solve(Eigen::VectorXd& tau)
 {
+  return solve(tau, nominal_period_);
+}
+
+bool IDProblem::solve(Eigen::VectorXd& tau, double period)
+{
   if(!initialized_) {
     fprintf(stderr, "[WolfController] IDProblem::solve ERROR: problem not initialized!\n");
     std::cerr << "[IDProblem::solve] ERROR: problem not initialized!" << std::endl;
@@ -888,7 +960,7 @@ bool IDProblem::solve(Eigen::VectorXd& tau)
 
   update();
 
-  const bool qp_built = buildQP(qp_);
+  const bool qp_built = buildQP(qp_, period);
   if(!qp_built) {
     fprintf(stderr, "[WolfController] IDProblem::solve ERROR: buildQP failed!\n");
     std::cerr << "[IDProblem::solve] ERROR: buildQP failed!" << std::endl;

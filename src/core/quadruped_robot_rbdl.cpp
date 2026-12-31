@@ -9,6 +9,7 @@
 #include <wolf_controller_utils/common.h>
 #include <stdexcept>
 #include <algorithm>
+#include <cmath>
 #include <unordered_set>
 #include <limits>
 
@@ -196,8 +197,8 @@ QuadrupedRobotRBDL::QuadrupedRobotRBDL(const std::string& robot_name,
   limb_names_.insert(limb_names_.end(), leg_names_.begin(), leg_names_.end());
   limb_names_.insert(limb_names_.end(), arm_names_.begin(), arm_names_.end());
 
+  // The support model has four point contacts. Arm tips are Cartesian tasks.
   contact_names_ = foot_names_;
-  contact_names_.insert(contact_names_.end(), ee_names_.begin(), ee_names_.end());
 
   // Allocate state
   q_.setZero(rbdl_model_.q_size);
@@ -238,6 +239,10 @@ QuadrupedRobotRBDL::QuadrupedRobotRBDL(const std::string& robot_name,
   getEffortLimits(tau_max_);
   getVelocityLimits(qdot_max_);
   getJointLimits(q_min_, q_max_);
+  for (const auto index : joint_arm_idx_) {
+    if (!std::isfinite(tau_max_(index)) || tau_max_(index) <= 0.0)
+      throw std::invalid_argument("Arm joint must have a finite positive effort limit");
+  }
   if(tau_max_.size() >= FLOATING_BASE_DOFS) {
     tau_max_.head(FLOATING_BASE_DOFS).setZero();
   }
@@ -773,6 +778,13 @@ bool QuadrupedRobotRBDL::clampJointEfforts(Eigen::VectorXd &tau)
       violated_limits = true;
     }
   }
+  // Arm output can also contain impedance torque after the QP has enforced
+  // its inverse-dynamics limits. Saturate the combined arm effort here.
+  // Leave nonfinite samples visible to the controller's stop path.
+  for (const auto index : joint_arm_idx_) {
+    if (std::isfinite(tau(index)))
+      tau(index) = std::clamp(tau(index), -tau_max_(index), tau_max_(index));
+  }
   return violated_limits;
 }
 
@@ -1157,7 +1169,7 @@ bool QuadrupedRobotRBDL::getJointLimits(Eigen::VectorXd& qmin, Eigen::VectorXd& 
   qmin.setConstant(getJointNum(), -std::numeric_limits<double>::infinity());
   qmax.setConstant(getJointNum(),  std::numeric_limits<double>::infinity());
   for(const auto& j : urdf_model_.joints_) {
-    if(j.second->type == urdf::Joint::FIXED) continue;
+    if(j.second->type == urdf::Joint::FIXED || j.second->type == urdf::Joint::CONTINUOUS) continue;
     auto it = joint_idx_.find(j.first);
     if(it == joint_idx_.end()) continue;
     if(j.second->limits) {

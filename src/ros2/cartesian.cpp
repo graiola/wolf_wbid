@@ -20,6 +20,10 @@
 using namespace wolf_controller_utils;
 using namespace wolf_wbid;
 
+namespace {
+constexpr std::int64_t kArmReferenceMaxAgeNs = 250'000'000;
+}
+
 CartesianImpl::CartesianImpl(const std::string& robot_name,
                      const std::string& task_id,
                      QuadrupedRobot& robot,
@@ -27,7 +31,8 @@ CartesianImpl::CartesianImpl(const std::string& robot_name,
                      const std::string& base_link,
                      const IDVariables& vars,
                      const double& period,
-                     const bool& use_mesh)
+                     const bool& use_mesh,
+                     const std::atomic<std::int64_t>* arm_reference_time)
   :Cartesian(robot_name,
              task_id,
              robot,
@@ -38,6 +43,8 @@ CartesianImpl::CartesianImpl(const std::string& robot_name,
              use_mesh)
   ,TaskRosHandler<wolf_msgs::msg::CartesianTask>(task_id,robot_name,period)
   ,is_continuous_(true)
+  ,arm_reference_time_(arm_reference_time)
+  ,arm_base_frame_(base_link)
   ,marker_name_("marker/"+task_id)
   ,interactive_marker_server_(marker_name_,task_nh_)
   ,use_mesh_(use_mesh)
@@ -53,11 +60,13 @@ CartesianImpl::CartesianImpl(const std::string& robot_name,
   tmp_vector6d_.setZero();
   reference_buffer_.initRT(CartesianReference{tmp_affine3d_, tmp_vector6d_, getBaseLink()});
 
-  // Create the marker
+  // Arm motion is commanded through its stamped topic.
   control_type_ = visualization_msgs::msg::InteractiveMarkerControl::MOVE_ROTATE_3D;
-  makeMarker(getDistalLink(),getBaseLink(),static_cast<unsigned int>(control_type_),true);
-  makeMenu();
-  interactive_marker_server_.applyChanges();
+  if (!arm_reference_time_) {
+    makeMarker(getDistalLink(), getBaseLink(), static_cast<unsigned int>(control_type_), true);
+    makeMenu();
+    interactive_marker_server_.applyChanges();
+  }
 
   // Setup the interpolator
   trj_ = std::make_shared<CartesianTrajectory>(this);
@@ -253,8 +262,31 @@ void CartesianImpl::applyExternalKnobs()
   }
 }
 
+void CartesianImpl::applyArmReference()
+{
+  const auto* reference = reference_buffer_.readFromRT();
+  const auto time = arm_reference_time_->load(std::memory_order_acquire);
+  if (OPTIONS.set_ext_reference &&
+      reference->generation == externalReferenceGeneration() &&
+      validArmReferenceStamp(reference->stamp, time, kArmReferenceMaxAgeNs,
+                             static_cast<std::int64_t>(period_ * 1e9)) &&
+      hasFreshExternalReference(kArmReferenceMaxAgeNs)) {
+    setReference(reference->pose, reference->twist);
+    arm_tracking_ = true;
+  } else if (arm_tracking_) {
+    CartesianTask::reset();
+    OPTIONS.set_ext_reference.store(false, std::memory_order_release);
+    invalidateExternalReference();
+    arm_tracking_ = false;
+  }
+}
+
 void CartesianImpl::applyExternalReference()
 {
+  if (arm_reference_time_) {
+    applyArmReference();
+    return;
+  }
   if(OPTIONS.set_ext_reference)
   {
     if(OPTIONS.mpc_reference_mode || is_continuous_)
@@ -318,6 +350,11 @@ void CartesianImpl::publish()
 bool CartesianImpl::reset()
 {
   const bool res = CartesianTask::reset();
+  if (arm_reference_time_) {
+    invalidateExternalReference();
+    arm_tracking_ = false;
+    return res;
+  }
   makeMarker(getDistalLink(), getBaseLink(), static_cast<unsigned int>(control_type_), true);
   menu_handler_.apply(interactive_marker_server_, interactive_marker_.name);
   interactive_marker_server_.applyChanges();
@@ -572,6 +609,30 @@ void CartesianImpl::referenceCallback(const wolf_msgs::msg::Cartesian::SharedPtr
                                 msg->pose.orientation.y, msg->pose.orientation.z);
   const Eigen::Vector6d twist = wolf_controller_utils::twistToVector6d(msg->twist);
   const auto& frame = msg->header.frame_id;
+  if (arm_reference_time_) {
+    const auto& stamp = msg->header.stamp;
+    const auto time = arm_reference_time_->load(std::memory_order_acquire);
+    const auto stamp_ns = static_cast<std::int64_t>(stamp.sec) * 1'000'000'000 + stamp.nanosec;
+    if (!OPTIONS.set_ext_reference || frame != arm_base_frame_ || stamp.nanosec >= 1'000'000'000 ||
+        (generation == last_arm_generation_ && stamp_ns <= last_arm_stamp_) ||
+        !validArmReferenceStamp(stamp_ns, time, kArmReferenceMaxAgeNs,
+                                static_cast<std::int64_t>(period_ * 1e9)) ||
+        !validCartesianReference(position, orientation, twist)) {
+      return;
+    }
+    CartesianReference reference;
+    reference.pose.translation() = position;
+    reference.pose.linear() = orientation.normalized().toRotationMatrix();
+    reference.twist = twist;
+    reference.frame = frame;
+    reference.generation = generation;
+    reference.stamp = stamp_ns;
+    reference_buffer_.writeFromNonRT(reference);
+    last_arm_generation_ = generation;
+    last_arm_stamp_ = stamp_ns;
+    markExternalReferenceReceived(generation);
+    return;
+  }
   const bool known_frame = frame.empty() || frame == WORLD_FRAME_NAME || urdf_.getLink(frame);
   if (!validCartesianReference(position, orientation, twist) || !known_frame ||
       (OPTIONS.mpc_reference_mode && frame != WORLD_FRAME_NAME)) {

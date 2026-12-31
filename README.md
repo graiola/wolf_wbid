@@ -9,6 +9,22 @@ tasks; dynamics, friction and joint/force constraints; and the `IDProblem`
 assembly. `qpOASES` is the default solver. The additional GPL `eiQuadProg` solver
 is an explicit build option.
 
+Arm chains with fewer than six actuated joints contribute translation rows
+to the Cartesian objective. This applies to the four-joint Spot+Kinova arm.
+All arm joints remain in the full RBDL dynamics, and foot contacts retain their
+existing constraints. The QP projects arm position and velocity limits over
+the measured controller step. Continuous joints retain their velocity bounds
+and have unbounded position coordinates. The combined arm effort uses the
+URDF effort limits after solver and impedance commands are summed.
+
+The arm takes stamped `wolf_msgs/msg/Cartesian` commands on
+`reference/<end_effector>` in the controller namespace. Commands must use the
+model base frame, with stamps in the active control clock. For Spot+Kinova this
+is `base_link`. Only the ACTIVE WPG session accepts commands. After an active
+stream exceeds the 250 ms freshness window, the arm holds its measured pose
+and requires a new stand-up before accepting references. Stand-down and
+emergency stop clear arm authority through the controller lifecycle.
+
 The supported deployment uses the compiled Docker image built by
 [wolf-setup](https://github.com/graiola/wolf-setup), which includes the controller
 and planner. The following source-build checks are for maintainers inside a

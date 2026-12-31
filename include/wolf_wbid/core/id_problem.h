@@ -38,6 +38,7 @@
 #include <wolf_wbid/wbid/constraints/friction_cone_constraint.h>
 #include <wolf_wbid/wbid/constraints/contact_force_bounds_constraint.h>
 #include <wolf_wbid/wbid/constraints/torque_limits_constraint.h>
+#include <wolf_wbid/wbid/constraints/joint_step_limits.h>
 #include <wolf_wbid/wbid/constraints/dynamics_equality_constraint.h>
 #include <wolf_wbid/wbid/constraints/base_accel_z_constraint.h>
 #include <wolf_wbid/wbid/constraints/floating_base_accel_constraint.h>
@@ -63,6 +64,7 @@ public:
   void init(const std::string& robot_name, const double& dt);
 
   bool solve(Eigen::VectorXd& tau);
+  bool solve(Eigen::VectorXd& tau, double period);
 
   void enableDebug(bool enable) { debug_enabled_ = enable; }
   void setDebugMask(uint32_t mask) { debug_mask_ = mask; }
@@ -135,6 +137,8 @@ public:
   // Thread-safe receipt checks for the MPC entry service and runtime watchdog.
   bool externalMpcReferencesReady(double max_age_seconds) const;
   void invalidateExternalReferences();
+  void setArmReferenceTime(std::int64_t time_ns);
+  void setArmReferencesEnabled(bool enabled);
 
   void setSolver(std::unique_ptr<IQPSolver> solver);
   bool setSolverByName(const std::string& name);
@@ -167,7 +171,7 @@ private:
   void activateExternalReferences(bool activate);
 
   void update();                       // tasks update + update constraint params
-  bool buildQP(QPProblem& qp);         // tasks -> H,g ; constraints -> bounds + A,lA,uA
+  bool buildQP(QPProblem& qp, double period);         // tasks -> H,g ; constraints -> bounds + A,lA,uA
   bool solveQP(IQPSolver& solver, const QPProblem& qp, Eigen::VectorXd& x);
   bool computeTauFromSolution(const Eigen::VectorXd& x, Eigen::VectorXd& tau);
 
@@ -192,6 +196,7 @@ private:
 
   // tasks
   std::map<std::string,Cartesian::Ptr> feet_;
+  std::atomic<std::int64_t> arm_reference_time_{0};
   std::map<std::string,Cartesian::Ptr> arms_;
   std::map<std::string,Wrench::Ptr>   wrenches_;
   Cartesian::Ptr waist_;
@@ -260,6 +265,9 @@ private:
   // names
   std::vector<std::string> foot_names_;
   std::vector<std::string> ee_names_;
+  std::vector<bool> arm_position_only_;
+  std::map<unsigned int, JointStepLimits> arm_joint_limits_;
+  double nominal_period_{0.0};
   std::vector<std::string> contact_names_;
 
   // contact enable state
