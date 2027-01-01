@@ -63,3 +63,10 @@ Task construction, parameter loading and executor creation occur before runtime
 activation. Concrete task destructors stop their executor before member storage
 is released. `invalidateExternalReferences()` clears every MPC channel and its
 planned-contact ownership when the controller lifecycle is reset.
+
+For simulation timing evidence, set `WOLF_WBID_PROFILE_TIMING=1` on the
+controller process. The shutdown records report fixed-bin wall-clock
+percentiles for the QP backend and the full inverse-dynamics calculation.
+Each record includes the sample count, exact maximum and number of solves
+that exceeded their cycle period. Profiling is opt-in and its accumulators
+use fixed storage.

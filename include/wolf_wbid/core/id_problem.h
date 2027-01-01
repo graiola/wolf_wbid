@@ -17,6 +17,7 @@
 #define WOLF_WBID_ID_PROBLEM_H
 
 // STD
+#include <wolf_wbid/core/solver_timing.h>
 #include <atomic>
 #include <array>
 #include <map>
@@ -151,6 +152,10 @@ private:
 
   std::array<bool, N_LEGS> planned_contact_states_{};
   bool has_planned_contact_states_{false};
+
+  bool profile_timing_{false};
+  SolverTiming solve_timing_;
+  SolverTiming qp_timing_;
 
   bool debug_enabled_{false};
   uint32_t debug_mask_{DBG_ALL};

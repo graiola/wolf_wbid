@@ -6,6 +6,9 @@
 #include <stdexcept>
 #include <limits>
 #include <algorithm>
+#include <cstdlib>
+#include <cstdio>
+#include <string_view>
 #include <cmath>
 #include <array>
 
@@ -56,6 +59,8 @@ IDProblem::IDProblem(QuadrupedRobot::Ptr model)
 : model_(std::move(model))
 {
   if(!model_) throw std::runtime_error("IDProblem: null model");
+  const auto* timing = std::getenv("WOLF_WBID_PROFILE_TIMING");
+  profile_timing_ = timing && std::string_view(timing) == "1";
 
   foot_names_    = model_->getFootNames();
   ee_names_      = model_->getEndEffectorNames();
@@ -72,7 +77,21 @@ IDProblem::IDProblem(QuadrupedRobot::Ptr model)
   for(const auto& c : foot_names_) contact_enabled_[c] = true;
 }
 
-IDProblem::~IDProblem() = default;
+IDProblem::~IDProblem()
+{
+  const auto report = [](const char* scope, const SolverTiming& timing) {
+    if (!timing.samples()) return;
+    std::fprintf(stderr,
+                 "WOLF_WBID_TIMING scope=%s samples=%llu misses=%llu p50_upper_us=%.3f "
+                 "p95_upper_us=%.3f p99_upper_us=%.3f max_us=%.3f\n",
+                 scope, static_cast<unsigned long long>(timing.samples()),
+                 static_cast<unsigned long long>(timing.deadlineMisses()),
+                 timing.percentileUpperMicroseconds(50), timing.percentileUpperMicroseconds(95),
+                 timing.percentileUpperMicroseconds(99), timing.maximumMicroseconds());
+  };
+  report("inverse_dynamics", solve_timing_);
+  report("qp_backend", qp_timing_);
+}
 
 void IDProblem::init(const std::string& robot_name, const double& dt)
 {
@@ -965,6 +984,7 @@ bool IDProblem::solve(Eigen::VectorXd& tau)
 
 bool IDProblem::solve(Eigen::VectorXd& tau, double period)
 {
+  const ScopedSolverTiming solve_timing(profile_timing_ ? &solve_timing_ : nullptr, period);
   if(!initialized_) {
     fprintf(stderr, "[WolfController] IDProblem::solve ERROR: problem not initialized!\n");
     std::cerr << "[IDProblem::solve] ERROR: problem not initialized!" << std::endl;
@@ -988,7 +1008,11 @@ bool IDProblem::solve(Eigen::VectorXd& tau, double period)
     return false;
   }
 
-  const bool qp_solved = solveQP(*solver_, qp_, x_);
+  bool qp_solved;
+  {
+    const ScopedSolverTiming qp_timing(profile_timing_ ? &qp_timing_ : nullptr, period);
+    qp_solved = solveQP(*solver_, qp_, x_);
+  }
   if(!qp_solved) {
     fprintf(stderr, "[WolfController] IDProblem::solve ERROR: solveQP failed! n=%d m=%d\n", qp_.n(), qp_.m());
     std::cerr << "[IDProblem::solve] ERROR: solveQP failed! n=" << qp_.n() << " m=" << qp_.m() << std::endl;
