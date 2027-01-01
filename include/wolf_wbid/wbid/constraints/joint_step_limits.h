@@ -33,6 +33,19 @@ struct JointStepLimits {
                      (position_max - free_position) / position_step);
     return std::isfinite(lower) && std::isfinite(upper) && lower <= upper;
   }
+
+  bool reserveBrakingMargin(double position, double velocity, double period,
+                            double& lower, double& upper) const {
+    // Operating margins account for feedback delay and imperfect plant tracking.
+    constexpr double speed_fraction = 0.75;
+    constexpr double braking_distance = 0.10;
+    const auto speed_limit = [&](double distance) {
+      return speed_fraction * velocity_max * std::clamp(distance / braking_distance, 0.0, 1.0);
+    };
+    lower = std::max(lower, (-speed_limit(position - position_min) - velocity) / period);
+    upper = std::min(upper, (speed_limit(position_max - position) - velocity) / period);
+    return lower <= upper;
+  }
 };
 
 }  // namespace wolf_wbid

@@ -66,6 +66,8 @@ public:
 
   bool solve(Eigen::VectorXd& tau);
   bool solve(Eigen::VectorXd& tau, double period);
+  bool solve(Eigen::VectorXd& tau, double period, const Eigen::VectorXd& measured_velocities);
+  void reportSolveTiming() const;
 
   void enableDebug(bool enable) { debug_enabled_ = enable; }
   void setDebugMask(uint32_t mask) { debug_mask_ = mask; }
@@ -176,7 +178,7 @@ private:
   void activateExternalReferences(bool activate);
 
   void update();                       // tasks update + update constraint params
-  bool buildQP(QPProblem& qp, double period);         // tasks -> H,g ; constraints -> bounds + A,lA,uA
+  bool buildQP(QPProblem& qp, double period, const Eigen::VectorXd& measured_velocities);
   bool solveQP(IQPSolver& solver, const QPProblem& qp, Eigen::VectorXd& x);
   bool computeTauFromSolution(const Eigen::VectorXd& x, Eigen::VectorXd& tau);
 

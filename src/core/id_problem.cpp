@@ -79,6 +79,12 @@ IDProblem::IDProblem(QuadrupedRobot::Ptr model)
 
 IDProblem::~IDProblem()
 {
+  reportSolveTiming();
+}
+
+void IDProblem::reportSolveTiming() const
+{
+  if (!profile_timing_) return;
   const auto report = [](const char* scope, const SolverTiming& timing) {
     if (!timing.samples()) return;
     std::fprintf(stderr,
@@ -835,18 +841,23 @@ void IDProblem::applyConstraintContributions(QPProblem& qp,
   }
 }
 
-bool IDProblem::buildQP(QPProblem& qp, double period)
+bool IDProblem::buildQP(QPProblem& qp, double period, const Eigen::VectorXd& measured_velocities)
 {
   if(qp.n() != vars_->size() || qp.m() != qp_m_max_)
     throw std::runtime_error("IDProblem::buildQP(): QP workspace not initialized");
 
   setDefaultBounds(qp);
   const auto& positions = model_->getJointPositions();
-  const auto& velocities = model_->getJointVelocities();
+  if (!arm_joint_limits_.empty() && measured_velocities.size() != positions.size()) {
+    return false;
+  }
   const auto& acceleration = vars_->qddotBlock();
   for (const auto& [index, limits] : arm_joint_limits_) {
     const auto column = acceleration.offset + index;
-    if (!limits.accelerationBounds(positions(index), velocities(index), period, qp.l(column), qp.u(column))) {
+    if (!limits.accelerationBounds(positions(index), measured_velocities(index), period,
+                                   qp.l(column), qp.u(column)) ||
+        !limits.reserveBrakingMargin(positions(index), measured_velocities(index), period,
+                                     qp.l(column), qp.u(column))) {
       return false;
     }
   }
@@ -984,6 +995,11 @@ bool IDProblem::solve(Eigen::VectorXd& tau)
 
 bool IDProblem::solve(Eigen::VectorXd& tau, double period)
 {
+  return solve(tau, period, model_->getJointVelocities());
+}
+
+bool IDProblem::solve(Eigen::VectorXd& tau, double period, const Eigen::VectorXd& measured_velocities)
+{
   const ScopedSolverTiming solve_timing(profile_timing_ ? &solve_timing_ : nullptr, period);
   if(!initialized_) {
     fprintf(stderr, "[WolfController] IDProblem::solve ERROR: problem not initialized!\n");
@@ -993,7 +1009,7 @@ bool IDProblem::solve(Eigen::VectorXd& tau, double period)
 
   update();
 
-  const bool qp_built = buildQP(qp_, period);
+  const bool qp_built = buildQP(qp_, period, measured_velocities);
   if(!qp_built) {
     fprintf(stderr, "[WolfController] IDProblem::solve ERROR: buildQP failed!\n");
     std::cerr << "[IDProblem::solve] ERROR: buildQP failed!" << std::endl;
