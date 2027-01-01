@@ -665,6 +665,13 @@ void IDProblem::setPosture(const Eigen::MatrixXd& Kp,
                            const Eigen::VectorXd& q)
 {
   postural_->setGains(Kp, Kd);
+  if (control_mode_ == EXT && has_coupled_reference_) {
+    // Following an MPC trajectory needs more feedback authority than the slow
+    // semantic posture ramps. The acceleration and effort bounds still apply.
+    for (const auto& entry : arm_joint_limits_) {
+      postural_->scaleJointFeedback(entry.first, 4.0, 2.5);
+    }
+  }
   postural_->setReference(q);
 }
 

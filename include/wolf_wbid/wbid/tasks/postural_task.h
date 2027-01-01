@@ -51,6 +51,11 @@ public:
   void setReference(const Eigen::VectorXd& q_ref, const Eigen::VectorXd& qd_ref);
 
   void setGains(const Eigen::MatrixXd& Kp, const Eigen::MatrixXd& Kd);
+  void scaleJointFeedback(Eigen::Index joint, double position_scale, double velocity_scale)
+  {
+    Kp_.row(joint) *= position_scale;
+    Kd_.row(joint) *= velocity_scale;
+  }
 
   // accessors for wrapper publishing
   int taskSize() const { return n_; }
