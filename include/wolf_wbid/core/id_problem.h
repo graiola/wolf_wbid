@@ -161,6 +161,7 @@ public:
   bool setCoupledReference(const CoupledReference& reference);
   void clearCoupledReference();
   bool hasCoupledReference() const { return has_coupled_reference_; }
+  bool coupledReferenceIsStance() const;
   bool isContactEnabled(const std::string& foot_name) const;
   // Thread-safe receipt checks for the MPC entry service and runtime watchdog.
   bool externalMpcReferencesReady(double max_age_seconds) const;

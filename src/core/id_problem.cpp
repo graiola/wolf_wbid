@@ -412,6 +412,12 @@ bool IDProblem::setCoupledReference(const CoupledReference& reference)
   return true;
 }
 
+bool IDProblem::coupledReferenceIsStance() const
+{
+  return has_coupled_reference_ &&
+         std::all_of(coupled_reference_.contact.begin(), coupled_reference_.contact.end(), [](bool contact) { return contact; });
+}
+
 void IDProblem::clearCoupledReference()
 {
   has_coupled_reference_ = false;
