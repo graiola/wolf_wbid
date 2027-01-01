@@ -414,6 +414,7 @@ void IDProblem::setArmReferenceTime(std::int64_t time_ns)
 
 void IDProblem::setArmReferencesEnabled(bool enabled)
 {
+  arm_cartesian_active_ = enabled;
   for (const auto& arm : arms_) {
     const auto& task = arm.second;
     task->OPTIONS.set_ext_reference.store(enabled, std::memory_order_release);
@@ -858,12 +859,14 @@ bool IDProblem::buildQP(QPProblem& qp, double period)
     addLeastSquaresRows(qp, t.A(), t.b(), t.wDiag(), kRowsXYZ.data(), static_cast<int>(kRowsXYZ.size()));
   }
 
-  for (std::size_t arm = 0; arm < ee_names_.size(); ++arm) {
-    const auto& t = *arms_.at(ee_names_[arm]);
-    if (arm_position_only_[arm]) {
-      addLeastSquaresRows(qp, t.A(), t.b(), t.wDiag(), kRowsXYZ.data(), static_cast<int>(kRowsXYZ.size()));
-    } else {
-      addLeastSquaresTerm(qp, t.A(), t.b(), t.wDiag());
+  if (arm_cartesian_active_) {
+    for (std::size_t arm = 0; arm < ee_names_.size(); ++arm) {
+      const auto& t = *arms_.at(ee_names_[arm]);
+      if (arm_position_only_[arm]) {
+        addLeastSquaresRows(qp, t.A(), t.b(), t.wDiag(), kRowsXYZ.data(), static_cast<int>(kRowsXYZ.size()));
+      } else {
+        addLeastSquaresTerm(qp, t.A(), t.b(), t.wDiag());
+      }
     }
   }
 
@@ -909,6 +912,16 @@ bool IDProblem::buildQP(QPProblem& qp, double period)
         qp.H.noalias() += wi * (t.A().row(ri).transpose() * t.A().row(ri));
         qp.g.noalias() += (-wi * t.b()(ri)) * t.A().row(ri).transpose();
       }
+    }
+  }
+
+  // Track the semantic arm posture through stand-up/down, even if the global
+  // postural objective is disabled. Start Cartesian hold only upon ACTIVE.
+  if (!activate_postural_ && !arm_cartesian_active_) {
+    const auto& posture = *postural_;
+    for (const auto& entry : arm_joint_limits_) {
+      const int row = static_cast<int>(entry.first);
+      addLeastSquaresRows(qp, posture.A(), posture.b(), posture.wDiag(), &row, 1);
     }
   }
 

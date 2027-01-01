@@ -253,6 +253,7 @@ private:
   bool activate_com_z_{true};
   bool activate_angular_momentum_{true};
   bool activate_postural_{false};
+  bool arm_cartesian_active_{false};
   bool activate_joint_position_limits_{false};
 
   bool change_control_mode_{false};
