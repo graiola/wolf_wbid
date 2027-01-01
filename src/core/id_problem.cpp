@@ -319,7 +319,7 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
       tau_max
     );
     constraints_.push_back(torque_limits_);
-    constraints_ext_.push_back(torque_limits_);
+    if (model_->getNumberArms() > 0) constraints_ext_.push_back(torque_limits_);
   }
 
   // Dynamics equality (WPG + EXT)
