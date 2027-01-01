@@ -18,6 +18,7 @@
 
 // STD
 #include <wolf_wbid/core/solver_timing.h>
+#include <optional>
 #include <atomic>
 #include <array>
 #include <map>
@@ -162,6 +163,7 @@ public:
   void clearCoupledReference();
   bool hasCoupledReference() const { return has_coupled_reference_; }
   bool coupledReferenceIsStance() const;
+  void holdCoupledBaseHeight(bool hold);
   const std::array<bool, N_LEGS>& coupledContactPlan() const { return coupled_reference_.contact; }
   bool isContactEnabled(const std::string& foot_name) const;
   // Thread-safe receipt checks for the MPC entry service and runtime watchdog.
@@ -235,6 +237,7 @@ private:
   std::map<std::string,Cartesian::Ptr> feet_;
   std::atomic<std::int64_t> arm_reference_time_{0};
   CoupledReference coupled_reference_;
+  std::optional<double> coupled_base_height_hold_;
   bool has_coupled_reference_{false};
   Eigen::VectorXd coupled_position_;
   Eigen::VectorXd coupled_velocity_;

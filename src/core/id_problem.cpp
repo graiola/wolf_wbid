@@ -418,8 +418,18 @@ bool IDProblem::coupledReferenceIsStance() const
          std::all_of(coupled_reference_.contact.begin(), coupled_reference_.contact.end(), [](bool contact) { return contact; });
 }
 
+void IDProblem::holdCoupledBaseHeight(bool hold)
+{
+  if (hold && has_coupled_reference_) {
+    if (!coupled_base_height_hold_) coupled_base_height_hold_ = coupled_reference_.base_pose.translation().z();
+  } else {
+    coupled_base_height_hold_.reset();
+  }
+}
+
 void IDProblem::clearCoupledReference()
 {
+  coupled_base_height_hold_.reset();
   has_coupled_reference_ = false;
   clearPlannedContactStates();
 }
@@ -768,7 +778,13 @@ void IDProblem::update()
       task.setReference(pose, velocity);
       wrenches_.at(foot)->setReference(coupled_reference_.contact_force[index]);
     }
-    waist_->setReference(coupled_reference_.base_pose, coupled_reference_.base_velocity);
+    Eigen::Affine3d base_pose = coupled_reference_.base_pose;
+    Eigen::Vector6d base_velocity = coupled_reference_.base_velocity;
+    if (coupled_base_height_hold_) {
+      base_pose.translation().z() = *coupled_base_height_hold_;
+      base_velocity.z() = 0.0;
+    }
+    waist_->setReference(base_pose, base_velocity);
     coupled_position_.head<FLOATING_BASE_DOFS>() = model_->getJointPositions().head<FLOATING_BASE_DOFS>();
     coupled_position_.tail<CoupledReference::actuatorCount>() = coupled_reference_.joint_position;
     coupled_velocity_.tail<CoupledReference::actuatorCount>() = coupled_reference_.joint_velocity;
