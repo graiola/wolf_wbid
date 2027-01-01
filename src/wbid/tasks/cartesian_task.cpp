@@ -171,7 +171,7 @@ void CartesianTask::update()
       throw std::runtime_error("CartesianTask::update(): getPose(distal, base) failed");
     }
 
-    if(!robot_.getJacobian(distal_link_, base_link_, J6))
+    if(!robot_.getRelativeJacobian(robot_.getJointPositions(), distal_link_, base_link_, J6))
       throw std::runtime_error("CartesianTask::update(): getJacobian(distal in base) failed");
 
     if(!robot_.getVelocityTwist(distal_link_, base_link_, vel_current))

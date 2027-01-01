@@ -897,8 +897,9 @@ bool QuadrupedRobotRBDL::getRelativeJacobian(const Eigen::VectorXd& q,
   const Eigen::Vector3d w_p_base   = w_T_base.translation();
   const Eigen::Vector3d w_p_target = w_T_target.translation();
 
+  // Shift the base velocity to the target origin: v_base + omega_base × r.
   tmp_jacobian_rel_ = tmp_jacobian_base_w_;
-  tmp_jacobian_rel_.topRows(3).noalias() += skew(w_p_target - w_p_base) * tmp_jacobian_base_w_.bottomRows(3);
+  tmp_jacobian_rel_.topRows(3).noalias() -= skew(w_p_target - w_p_base) * tmp_jacobian_base_w_.bottomRows(3);
   tmp_jacobian_target_w_.noalias() -= tmp_jacobian_rel_;
 
   const Eigen::Matrix3d w_R_base = w_T_base.linear();
