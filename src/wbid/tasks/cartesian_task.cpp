@@ -228,8 +228,9 @@ void CartesianTask::update()
         + getLambda2() * (getKd() * vel_error)
         + getLambda1() * (getKp() * pose_error);
   }
-  else
+  else if (getLambda1() != 0.0 || getLambda2() != 0.0)
   {
+    // Stance disables both feedback terms and needs no inertia inverse.
     // Force mode: y = acc_ref + Mi*(lambda2*Kd*e_v + lambda1*Kp*e_x + f_virtual)
     robot_.getInertiaInverse(Bi_);
 

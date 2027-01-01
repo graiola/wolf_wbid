@@ -575,11 +575,26 @@ void IDProblem::setFootReference(const std::string& foot_name,
   }
 
   if(reference_frame == WORLD_FRAME_NAME) {
-    tmp_affine3d_ = model_->getBasePoseInWorld().inverse();
+    auto& task = *feet_.at(foot_name);
+    if (!arm_joint_limits_.empty() && task.getBaseLink() == WORLD_FRAME_NAME) {
+      task.setReference(pose_ref, vel_ref);
+      return;
+    }
+    const auto& base_pose = model_->getBasePoseInWorld();
+    tmp_affine3d_ = base_pose.inverse();
     tmp_vector6d_.setZero();
-    tmp_vector6d_.head<3>() = tmp_affine3d_.linear() * vel_ref.head<3>();
+    if (arm_joint_limits_.empty()) {
+      tmp_vector6d_.head<3>() = tmp_affine3d_.linear() * vel_ref.head<3>();
+    } else {
+      Eigen::Vector6d base_twist = Eigen::Vector6d::Zero();
+      model_->getVelocityTwist(model_->getBaseLinkName(), base_twist);
+      tmp_vector6d_.head<3>() = tmp_affine3d_.linear() *
+          (vel_ref.head<3>() - base_twist.head<3>() -
+           base_twist.tail<3>().cross(pose_ref.translation() - base_pose.translation()));
+      tmp_vector6d_.tail<3>() = tmp_affine3d_.linear() * (vel_ref.tail<3>() - base_twist.tail<3>());
+    }
     tmp_affine3d_ = tmp_affine3d_ * pose_ref;
-    feet_.at(foot_name)->setReference(tmp_affine3d_, tmp_vector6d_);
+    task.setReference(tmp_affine3d_, tmp_vector6d_);
     return;
   }
 
@@ -977,7 +992,12 @@ bool IDProblem::buildQP(QPProblem& qp, double period, const Eigen::VectorXd& mea
     const auto& posture = *postural_;
     for (const auto& entry : arm_joint_limits_) {
       const int row = static_cast<int>(entry.first);
-      addLeastSquaresRows(qp, posture.A(), posture.b(), posture.wDiag(), &row, 1);
+      const auto column = acceleration.offset + entry.first;
+      // Preserve arm posture while the base lowers and the feet take the load.
+      constexpr double arm_posture_weight = 12.0;
+      const double weight = arm_posture_weight * posture.wDiag()(row);
+      qp.H(column, column) += weight * weight;
+      qp.g(column) -= weight * weight * posture.b()(row);
     }
   }
 
