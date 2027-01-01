@@ -7,6 +7,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(ament_cmake REQUIRED)
 
 find_package(Eigen3 REQUIRED)
+find_package(assimp REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 get_target_property(EIGEN3_INCLUDE_DIRS Eigen3::Eigen INTERFACE_INCLUDE_DIRECTORIES)
 set(dependencies tf2 tf2_ros tf2_eigen wolf_msgs wolf_controller_utils
   interactive_markers realtime_tools kdl_parser rclcpp urdf std_srvs)
@@ -34,6 +36,7 @@ add_library(task_wrappers SHARED
 target_link_libraries(task_wrappers cartesian_trajectory quadruped_robot)
 add_library(id_problem SHARED
     src/core/id_problem.cpp
+    src/core/arm_self_collision.cpp
     src/core/task_interface.cpp
     src/wbid/id_variables.cpp
     ${WOLF_WBID_ID_EIQUADPROG_SOURCES}
@@ -56,6 +59,8 @@ target_link_libraries(id_problem
     quadruped_robot
     task_wrappers
     qpOASES
+    assimp::assimp
+    ament_index_cpp::ament_index_cpp
     ${WOLF_WBID_EIQUADPROG_LIBRARIES})
 
 
@@ -85,6 +90,11 @@ if(BUILD_TESTING)
     target_link_libraries(${test} Eigen3::Eigen)
     add_test(NAME ${test} COMMAND ${test})
   endforeach()
+  add_executable(arm_self_collision_test test/arm_self_collision_test.cpp)
+  target_include_directories(arm_self_collision_test PRIVATE src/core)
+  target_link_libraries(arm_self_collision_test id_problem)
+  ament_target_dependencies(arm_self_collision_test urdf)
+  add_test(NAME arm_self_collision_test COMMAND arm_self_collision_test)
   add_executable(postural_telemetry_test test/postural_telemetry_test.cpp)
   target_include_directories(postural_telemetry_test PRIVATE src/ros2)
   target_link_libraries(postural_telemetry_test Eigen3::Eigen)

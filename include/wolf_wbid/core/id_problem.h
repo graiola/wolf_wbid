@@ -47,6 +47,8 @@
 
 namespace wolf_wbid {
 
+class ArmSelfCollision;
+
 class IDProblem
 {
 public:
@@ -68,6 +70,8 @@ public:
   bool solve(Eigen::VectorXd& tau, double period);
   bool solve(Eigen::VectorXd& tau, double period, const Eigen::VectorXd& measured_velocities);
   void reportSolveTiming() const;
+  bool armJointSpeedsSettled(const Eigen::VectorXd& measured_velocities) const;
+  bool checkArmCoastingClearance(const Eigen::VectorXd& measured_velocities, double period);
 
   void enableDebug(bool enable) { debug_enabled_ = enable; }
   void setDebugMask(uint32_t mask) { debug_mask_ = mask; }
@@ -158,6 +162,9 @@ private:
   bool profile_timing_{false};
   SolverTiming solve_timing_;
   SolverTiming qp_timing_;
+  Eigen::VectorXd profile_constraint_values_;
+  double max_profile_box_violation_{0.0};
+  double max_profile_row_violation_{0.0};
 
   bool debug_enabled_{false};
   uint32_t debug_mask_{DBG_ALL};
@@ -275,6 +282,8 @@ private:
   std::vector<std::string> ee_names_;
   std::vector<bool> arm_position_only_;
   std::map<unsigned int, JointStepLimits> arm_joint_limits_;
+  std::unique_ptr<ArmSelfCollision> arm_collision_;
+  Eigen::VectorXd arm_coasting_acceleration_;
   double nominal_period_{0.0};
   std::vector<std::string> contact_names_;
 

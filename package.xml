@@ -23,6 +23,8 @@
   <depend>std_srvs</depend>
 
   <depend>eigen</depend>
+  <depend>assimp</depend>
+  <depend>ament_index_cpp</depend>
 
   <depend>rclcpp</depend>
 

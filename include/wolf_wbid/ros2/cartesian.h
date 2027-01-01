@@ -66,6 +66,7 @@ public:
   virtual void publish() override;
 
   virtual bool reset() override;
+  void latchArmHold();
 
 
 protected:

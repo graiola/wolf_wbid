@@ -269,6 +269,14 @@ void CartesianImpl::applyExternalKnobs()
   }
 }
 
+void CartesianImpl::latchArmHold()
+{
+  CartesianTask::reset();
+  OPTIONS.set_ext_reference.store(false, std::memory_order_release);
+  invalidateExternalReference();
+  arm_tracking_ = false;
+}
+
 void CartesianImpl::applyArmReference()
 {
   const auto* reference = reference_buffer_.readFromRT();
@@ -281,10 +289,7 @@ void CartesianImpl::applyArmReference()
     setReference(reference->pose, reference->twist);
     arm_tracking_ = true;
   } else if (arm_tracking_) {
-    CartesianTask::reset();
-    OPTIONS.set_ext_reference.store(false, std::memory_order_release);
-    invalidateExternalReference();
-    arm_tracking_ = false;
+    latchArmHold();
   }
 }
 

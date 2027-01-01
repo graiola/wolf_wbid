@@ -1,4 +1,5 @@
 #include <wolf_wbid/core/id_problem.h>
+#include "arm_self_collision.h"
 #include <wolf_wbid/wbid/qp/qp_solver_factory.h>
 
 #include <wolf_controller_utils/common.h>
@@ -97,6 +98,10 @@ void IDProblem::reportSolveTiming() const
   };
   report("inverse_dynamics", solve_timing_);
   report("qp_backend", qp_timing_);
+  if (qp_timing_.samples()) {
+    std::fprintf(stderr, "WOLF_WBID_FEASIBILITY max_box_violation=%.9g max_row_violation=%.9g\n",
+                 max_profile_box_violation_, max_profile_row_violation_);
+  }
 }
 
 void IDProblem::init(const std::string& robot_name, const double& dt)
@@ -188,6 +193,15 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
     }
     arms_[ee]->registerReconfigurableVariables();
     arms_[ee]->activateRuntimeInterfaces();
+  }
+
+  if (!arm_joint_limits_.empty()) {
+    std::vector<std::string> coordinates(model_->getJointNum());
+    for (const auto& name : model_->getJointNames()) coordinates.at(model_->getJointIndex(name)) = name;
+    std::vector<unsigned int> indices;
+    for (const auto& entry : arm_joint_limits_) indices.push_back(entry.first);
+    arm_collision_ = std::make_unique<ArmSelfCollision>(model_->getUrdf(), base_link, coordinates, indices);
+    arm_coasting_acceleration_.setZero(model_->getJointNum());
   }
 
   // Wrench (force tracking) tasks
@@ -344,6 +358,7 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
   qp_.H.setZero(vars_->size(), vars_->size());
   qp_.g.setZero(vars_->size());
   qp_.A.setZero(qp_m_max_, vars_->size());
+  if (profile_timing_) profile_constraint_values_.setZero(qp_m_max_);
   qp_.lA.setConstant(qp_m_max_, -kBig());
   qp_.uA.setConstant(qp_m_max_,  kBig());
   qp_.l.setConstant(vars_->size(), -kBig());
@@ -900,6 +915,17 @@ bool IDProblem::buildQP(QPProblem& qp, double period, const Eigen::VectorXd& mea
     }
   }
 
+  if (arm_cartesian_active_) {
+    // Give the Cartesian null space a velocity objective as well as a hard cap.
+    constexpr double damping = 7.0;
+    for (const auto& entry : arm_joint_limits_) {
+      const auto index = entry.first;
+      const auto column = acceleration.offset + index;
+      qp.H(column, column) += 1.0;
+      qp.g(column) += damping * measured_velocities(index);
+    }
+  }
+
   if(mode == EXT) {
     // EXT stack: waist full 6D, no CoM
     const auto& w = *waist_;
@@ -988,6 +1014,19 @@ bool IDProblem::computeTauFromSolution(const Eigen::VectorXd& x, Eigen::VectorXd
   return vars_->computeTorque(*model_, x, tau, qddot_, contact_wrenches_);
 }
 
+bool IDProblem::armJointSpeedsSettled(const Eigen::VectorXd& measured_velocities) const
+{
+  return std::all_of(arm_joint_limits_.begin(), arm_joint_limits_.end(), [&](const auto& entry) {
+    return std::abs(measured_velocities(entry.first)) <= entry.second.velocity_max / 4.0;
+  });
+}
+
+bool IDProblem::checkArmCoastingClearance(const Eigen::VectorXd& measured_velocities, double period)
+{
+  return !arm_collision_ || arm_collision_->clearsStep(model_->getJointPositions(), measured_velocities,
+                                                      arm_coasting_acceleration_, period);
+}
+
 bool IDProblem::solve(Eigen::VectorXd& tau)
 {
   return solve(tau, nominal_period_);
@@ -1024,16 +1063,40 @@ bool IDProblem::solve(Eigen::VectorXd& tau, double period, const Eigen::VectorXd
     return false;
   }
 
-  bool qp_solved;
-  {
+  const auto solve_candidate = [&] {
     const ScopedSolverTiming qp_timing(profile_timing_ ? &qp_timing_ : nullptr, period);
-    qp_solved = solveQP(*solver_, qp_, x_);
-  }
-  if(!qp_solved) {
+    return solveQP(*solver_, qp_, x_);
+  };
+  if (!solve_candidate()) {
     fprintf(stderr, "[WolfController] IDProblem::solve ERROR: solveQP failed! n=%d m=%d\n", qp_.n(), qp_.m());
-    std::cerr << "[IDProblem::solve] ERROR: solveQP failed! n=" << qp_.n() << " m=" << qp_.m() << std::endl;
     debugDumpSolveStep(&qp_, &x_, nullptr, true, false, false);
     return false;
+  }
+
+  if (arm_collision_) {
+    const auto& acceleration = vars_->qddotBlock();
+    const auto clears_step = [&] {
+      return arm_collision_->clearsStep(model_->getJointPositions(), measured_velocities,
+                                        x_.segment(acceleration.offset, acceleration.dim), period);
+    };
+    if (!clears_step()) {
+      if (!arm_cartesian_active_) return false;
+      for (auto& arm : arms_) static_cast<CartesianImpl&>(*arm.second).latchArmHold();
+      update();
+      if (!buildQP(qp_, period, measured_velocities) || !solve_candidate() || !clears_step()) {
+        fprintf(stderr, "[WolfController] No collision-free arm step from the measured state\n");
+        return false;
+      }
+    }
+  }
+
+  if (profile_timing_) {
+    profile_constraint_values_.noalias() = qp_.A * x_;
+    max_profile_box_violation_ = std::max({max_profile_box_violation_, (qp_.l - x_).maxCoeff(),
+                                          (x_ - qp_.u).maxCoeff()});
+    max_profile_row_violation_ = std::max({max_profile_row_violation_,
+                                          (qp_.lA - profile_constraint_values_).maxCoeff(),
+                                          (profile_constraint_values_ - qp_.uA).maxCoeff()});
   }
 
   const bool torque_ok = computeTauFromSolution(x_, tau);
