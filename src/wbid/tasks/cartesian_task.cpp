@@ -184,6 +184,10 @@ void CartesianTask::update()
   if(J6.cols() != qb_.dim)
     throw std::runtime_error("CartesianTask::update(): Jacobian cols != qddot dim");
 
+  // Publish the same measured state used to form the objective.
+  pose_act_ = pose_current;
+  twist_act_ = vel_current;
+
   // --- Build A = [J, 0] on the qddot block
   A_.setZero();
   A_.block(0, qb_.offset, 6, qb_.dim) = J6;
@@ -206,6 +210,8 @@ void CartesianTask::update()
 
   // --- Velocity error
   const Eigen::Matrix<double,6,1> vel_error = twist_ref_ - vel_current;
+  e6_pos_ = pose_error;
+  e6_vel_ = vel_error;
 
   if(getKp().rows() != 6 || getKp().cols() != 6 || getKd().rows() != 6 || getKd().cols() != 6)
     throw std::runtime_error("CartesianTask::update(): Kp/Kd must be 6x6");
