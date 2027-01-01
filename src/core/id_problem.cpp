@@ -1034,10 +1034,22 @@ bool IDProblem::computeTauFromSolution(const Eigen::VectorXd& x, Eigen::VectorXd
   return vars_->computeTorque(*model_, x, tau, qddot_, contact_wrenches_);
 }
 
+bool IDProblem::armJointsClearOfStops(const Eigen::VectorXd& measured_positions) const
+{
+  constexpr double rearm_clearance = 0.01;
+  return std::all_of(arm_joint_limits_.begin(), arm_joint_limits_.end(), [&](const auto& entry) {
+    if (static_cast<Eigen::Index>(entry.first) >= measured_positions.size()) return false;
+    const auto position = measured_positions(entry.first);
+    return position > entry.second.position_min + rearm_clearance &&
+           position < entry.second.position_max - rearm_clearance;
+  });
+}
+
 bool IDProblem::armJointSpeedsSettled(const Eigen::VectorXd& measured_velocities) const
 {
   return std::all_of(arm_joint_limits_.begin(), arm_joint_limits_.end(), [&](const auto& entry) {
-    return std::abs(measured_velocities(entry.first)) <= entry.second.velocity_max / 4.0;
+    return static_cast<Eigen::Index>(entry.first) < measured_velocities.size() &&
+           std::abs(measured_velocities(entry.first)) <= entry.second.velocity_max / 4.0;
   });
 }
 

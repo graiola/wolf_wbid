@@ -70,6 +70,7 @@ public:
   bool solve(Eigen::VectorXd& tau, double period);
   bool solve(Eigen::VectorXd& tau, double period, const Eigen::VectorXd& measured_velocities);
   void reportSolveTiming() const;
+  bool armJointsClearOfStops(const Eigen::VectorXd& measured_positions) const;
   bool armJointSpeedsSettled(const Eigen::VectorXd& measured_velocities) const;
   bool checkArmCoastingClearance(const Eigen::VectorXd& measured_velocities, double period);
 
