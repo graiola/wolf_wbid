@@ -162,6 +162,7 @@ public:
   void clearCoupledReference();
   bool hasCoupledReference() const { return has_coupled_reference_; }
   bool coupledReferenceIsStance() const;
+  const std::array<bool, N_LEGS>& coupledContactPlan() const { return coupled_reference_.contact; }
   bool isContactEnabled(const std::string& foot_name) const;
   // Thread-safe receipt checks for the MPC entry service and runtime watchdog.
   bool externalMpcReferencesReady(double max_age_seconds) const;
