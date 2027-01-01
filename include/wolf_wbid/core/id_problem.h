@@ -163,6 +163,7 @@ public:
   bool setCoupledReference(const CoupledReference& reference);
   void clearCoupledReference();
   bool hasCoupledReference() const { return has_coupled_reference_; }
+  const CoupledReference& getCoupledReference() const { return coupled_reference_; }
   bool coupledReferenceIsStance() const;
   const std::array<bool, N_LEGS>& coupledContactPlan() const { return coupled_reference_.contact; }
   void holdCoupledBaseHeight(bool hold);
