@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 using namespace wolf_controller_utils;
 using namespace wolf_wbid;
@@ -51,6 +52,12 @@ CartesianImpl::CartesianImpl(const std::string& robot_name,
 {
   // Get the URDF
   urdf_ = robot.getUrdf();
+  if (arm_reference_time_) {
+    arm_reach_envelope_ = armReachEnvelope(urdf_, base_link, distal_link);
+    if (!arm_reach_envelope_) {
+      throw std::invalid_argument("Cannot determine arm reach from " + base_link + " to " + distal_link);
+    }
+  }
 
   // Get the urdf links (used for the base frame selection)
   urdf_.getLinks(links_);
@@ -617,7 +624,8 @@ void CartesianImpl::referenceCallback(const wolf_msgs::msg::Cartesian::SharedPtr
         (generation == last_arm_generation_ && stamp_ns <= last_arm_stamp_) ||
         !validArmReferenceStamp(stamp_ns, time, kArmReferenceMaxAgeNs,
                                 static_cast<std::int64_t>(period_ * 1e9)) ||
-        !validCartesianReference(position, orientation, twist)) {
+        !validCartesianReference(position, orientation, twist) ||
+        !arm_reach_envelope_->contains(position)) {
       return;
     }
     CartesianReference reference;

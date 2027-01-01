@@ -17,6 +17,7 @@
 // WoLF
 #include <wolf_wbid/ros2/handler.h>
 #include <wolf_wbid/core/cartesian_trajectory.h>
+#include <wolf_wbid/core/arm_reach_envelope.h>
 
 // WoLF utils
 #include <wolf_controller_utils/geometry.h>
@@ -122,6 +123,7 @@ private:
   bool is_continuous_;
   const std::atomic<std::int64_t>* arm_reference_time_;
   const std::string arm_base_frame_;
+  std::optional<ArmReachEnvelope> arm_reach_envelope_;
   bool arm_tracking_{false};
   std::uint64_t last_arm_generation_{0};
   std::int64_t last_arm_stamp_{0};
