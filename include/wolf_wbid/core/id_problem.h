@@ -141,6 +141,26 @@ public:
   // Control-thread API. Entries follow getFootNames(), independent of MPC mode bits.
   void setPlannedContactStates(const std::array<bool, N_LEGS>& states);
   void clearPlannedContactStates();
+  struct CoupledReference {
+    static constexpr int actuatorCount = 16;
+    CoupledReference() {
+      foot_position.fill(Eigen::Vector3d::Zero());
+      foot_velocity.fill(Eigen::Vector3d::Zero());
+      contact_force.fill(Eigen::Vector3d::Zero());
+    }
+    Eigen::Affine3d base_pose = Eigen::Affine3d::Identity();
+    Eigen::Vector6d base_velocity = Eigen::Vector6d::Zero();
+    std::array<Eigen::Vector3d, N_LEGS> foot_position;
+    std::array<Eigen::Vector3d, N_LEGS> foot_velocity;
+    std::array<Eigen::Vector3d, N_LEGS> contact_force;
+    std::array<bool, N_LEGS> contact{};
+    Eigen::Matrix<double, actuatorCount, 1> joint_position = Eigen::Matrix<double, actuatorCount, 1>::Zero();
+    Eigen::Matrix<double, actuatorCount, 1> joint_velocity = Eigen::Matrix<double, actuatorCount, 1>::Zero();
+  };
+  // The controller thread remaps the atomic policy to model and foot order.
+  bool setCoupledReference(const CoupledReference& reference);
+  void clearCoupledReference();
+  bool hasCoupledReference() const { return has_coupled_reference_; }
   bool isContactEnabled(const std::string& foot_name) const;
   // Thread-safe receipt checks for the MPC entry service and runtime watchdog.
   bool externalMpcReferencesReady(double max_age_seconds) const;
@@ -212,6 +232,10 @@ private:
   // tasks
   std::map<std::string,Cartesian::Ptr> feet_;
   std::atomic<std::int64_t> arm_reference_time_{0};
+  CoupledReference coupled_reference_;
+  bool has_coupled_reference_{false};
+  Eigen::VectorXd coupled_position_;
+  Eigen::VectorXd coupled_velocity_;
   std::map<std::string,Cartesian::Ptr> arms_;
   std::map<std::string,Wrench::Ptr>   wrenches_;
   Cartesian::Ptr waist_;

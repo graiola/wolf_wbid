@@ -66,6 +66,8 @@ IDProblem::IDProblem(QuadrupedRobot::Ptr model)
   foot_names_    = model_->getFootNames();
   ee_names_      = model_->getEndEffectorNames();
   contact_names_ = model_->getContactNames();
+  coupled_position_.setZero(model_->getJointNum());
+  coupled_velocity_.setZero(model_->getJointNum());
 
   // Defaults
   x_force_lower_lim_ = -2000.0;
@@ -400,6 +402,22 @@ void IDProblem::setPlannedContactStates(const std::array<bool, N_LEGS>& states)
   postural_->OPTIONS.mpc_reference_mode = true;
 }
 
+bool IDProblem::setCoupledReference(const CoupledReference& reference)
+{
+  if (model_->getJointNum() != FLOATING_BASE_DOFS + CoupledReference::actuatorCount ||
+      model_->getNumberArms() != 1) return false;
+  coupled_reference_ = reference;
+  has_coupled_reference_ = true;
+  setPlannedContactStates(reference.contact);
+  return true;
+}
+
+void IDProblem::clearCoupledReference()
+{
+  has_coupled_reference_ = false;
+  clearPlannedContactStates();
+}
+
 void IDProblem::clearPlannedContactStates()
 {
   if (!has_planned_contact_states_)
@@ -691,7 +709,7 @@ void IDProblem::update()
       com_->setReference(tmp_vector3d_, tmp_vector3d_1_);
 
       reset();
-      activateExternalReferences(true);
+      activateExternalReferences(!has_coupled_reference_);
     } else { // WPG
       for(size_t i = 0; i < foot_names_.size(); ++i) {
         const auto& fn = foot_names_[i];
@@ -730,6 +748,25 @@ void IDProblem::update()
         else dynamics_eq_->disableContact(name);
       }
     }
+  }
+
+  if (control_mode_ == EXT && has_coupled_reference_) {
+    for (std::size_t index = 0; index < foot_names_.size(); ++index) {
+      const auto& foot = foot_names_[index];
+      auto& task = *feet_.at(foot);
+      task.setBaseLink(WORLD_FRAME_NAME);
+      Eigen::Affine3d pose = Eigen::Affine3d::Identity();
+      pose.translation() = coupled_reference_.foot_position[index];
+      Eigen::Vector6d velocity = Eigen::Vector6d::Zero();
+      velocity.head<3>() = coupled_reference_.foot_velocity[index];
+      task.setReference(pose, velocity);
+      wrenches_.at(foot)->setReference(coupled_reference_.contact_force[index]);
+    }
+    waist_->setReference(coupled_reference_.base_pose, coupled_reference_.base_velocity);
+    coupled_position_.head<FLOATING_BASE_DOFS>() = model_->getJointPositions().head<FLOATING_BASE_DOFS>();
+    coupled_position_.tail<CoupledReference::actuatorCount>() = coupled_reference_.joint_position;
+    coupled_velocity_.tail<CoupledReference::actuatorCount>() = coupled_reference_.joint_velocity;
+    postural_->setReference(coupled_position_, coupled_velocity_);
   }
 
   // Update constraints params
