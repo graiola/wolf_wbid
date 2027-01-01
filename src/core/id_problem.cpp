@@ -956,7 +956,9 @@ bool IDProblem::buildQP(QPProblem& qp, double period, const Eigen::VectorXd& mea
     addLeastSquaresRows(qp, t.A(), t.b(), t.wDiag(), kRowsXYZ.data(), static_cast<int>(kRowsXYZ.size()));
   }
 
-  if (arm_cartesian_active_) {
+  const bool coupled_arm = mode == EXT && has_coupled_reference_;
+  const bool use_cartesian_arm = arm_cartesian_active_ && !coupled_arm;
+  if (use_cartesian_arm) {
     for (std::size_t arm = 0; arm < ee_names_.size(); ++arm) {
       const auto& t = *arms_.at(ee_names_[arm]);
       if (arm_position_only_[arm]) {
@@ -967,7 +969,7 @@ bool IDProblem::buildQP(QPProblem& qp, double period, const Eigen::VectorXd& mea
     }
   }
 
-  if (arm_cartesian_active_) {
+  if (use_cartesian_arm) {
     // Give the Cartesian null space a velocity objective as well as a hard cap.
     constexpr double damping = 7.0;
     for (const auto& entry : arm_joint_limits_) {
@@ -1025,7 +1027,7 @@ bool IDProblem::buildQP(QPProblem& qp, double period, const Eigen::VectorXd& mea
 
   // Track the semantic arm posture through stand-up/down, even if the global
   // postural objective is disabled. Start Cartesian hold only upon ACTIVE.
-  if (!activate_postural_ && !arm_cartesian_active_) {
+  if (!activate_postural_ && !use_cartesian_arm) {
     const auto& posture = *postural_;
     for (const auto& entry : arm_joint_limits_) {
       const int row = static_cast<int>(entry.first);
@@ -1149,7 +1151,7 @@ bool IDProblem::solve(Eigen::VectorXd& tau, double period, const Eigen::VectorXd
                                         x_.segment(acceleration.offset, acceleration.dim), period);
     };
     if (!clears_step()) {
-      if (!arm_cartesian_active_) return false;
+      if (!arm_cartesian_active_ || (control_mode_ == EXT && has_coupled_reference_)) return false;
       for (auto& arm : arms_) static_cast<CartesianImpl&>(*arm.second).latchArmHold();
       update();
       if (!buildQP(qp_, period, measured_velocities) || !solve_candidate() || !clears_step()) {
