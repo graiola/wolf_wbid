@@ -138,6 +138,7 @@ public:
 
   /** @brief Sets the active control mode. */
   void setControlMode(mode_t mode);
+  void setControlMode(mode_t mode, bool preserve_waist_reference);
 
   // Control-thread API. Entries follow getFootNames(), independent of MPC mode bits.
   void setPlannedContactStates(const std::array<bool, N_LEGS>& states);
@@ -163,8 +164,8 @@ public:
   void clearCoupledReference();
   bool hasCoupledReference() const { return has_coupled_reference_; }
   bool coupledReferenceIsStance() const;
-  void holdCoupledBaseHeight(bool hold);
   const std::array<bool, N_LEGS>& coupledContactPlan() const { return coupled_reference_.contact; }
+  void holdCoupledBaseHeight(bool hold);
   bool isContactEnabled(const std::string& foot_name) const;
   // Thread-safe receipt checks for the MPC entry service and runtime watchdog.
   bool externalMpcReferencesReady(double max_age_seconds) const;
@@ -301,6 +302,7 @@ private:
   bool activate_joint_position_limits_{false};
 
   bool change_control_mode_{false};
+  bool preserve_waist_reference_on_mode_change_{false};
 
   // weights
   double regularization_value_{1e-3};

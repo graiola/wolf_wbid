@@ -304,7 +304,7 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
     constraints_ext_.push_back(cb);
   }
 
-  // Torque limits (WPG only)
+  // Physical actuator torque limits for WPG and coupled EXT.
   {
     Eigen::VectorXd tau_max;
     model_->getEffortLimits(tau_max);
@@ -319,6 +319,7 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
       tau_max
     );
     constraints_.push_back(torque_limits_);
+    constraints_ext_.push_back(torque_limits_);
   }
 
   // Dynamics equality (WPG + EXT)
@@ -377,11 +378,17 @@ void IDProblem::init(const std::string& robot_name, const double& dt)
 
 void IDProblem::setControlMode(mode_t mode)
 {
+  setControlMode(mode, false);
+}
+
+void IDProblem::setControlMode(mode_t mode, bool preserve_waist_reference)
+{
   if(mode != WPG && mode != EXT) return;
 
   if(control_mode_ != mode) {
     control_mode_ = mode;
     if (mode == EXT) setArmReferencesEnabled(false);
+    preserve_waist_reference_on_mode_change_ = mode == WPG && preserve_waist_reference;
     change_control_mode_ = true;
   } else {
     change_control_mode_ = false;
@@ -727,6 +734,12 @@ void IDProblem::update()
       reset();
       activateExternalReferences(!has_coupled_reference_);
     } else { // WPG
+      Eigen::Affine3d waist_reference;
+      Eigen::Matrix<double, 6, 1> waist_twist;
+      if (preserve_waist_reference_on_mode_change_) {
+        waist_->getReference(waist_reference);
+        waist_twist = waist_->getCachedVelocityReference();
+      }
       for(size_t i = 0; i < foot_names_.size(); ++i) {
         const auto& fn = foot_names_[i];
         if(i < contact_wrenches_.size())
@@ -744,9 +757,15 @@ void IDProblem::update()
       com_->setReference(tmp_vector3d_, tmp_vector3d_1_);
 
       reset();
+      if (preserve_waist_reference_on_mode_change_) {
+        waist_->setReference(waist_reference, waist_twist);
+        preserve_waist_reference_on_mode_change_ = false;
+      }
       activateExternalReferences(false);
     }
   }
+
+  if (torque_limits_) torque_limits_->setEnabled(control_mode_ == WPG || has_coupled_reference_);
 
   // Apply the evaluated MPC contact schedule before assembling constraints.
   // Legacy EXT users without this stream retain their existing contact setup.
