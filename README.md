@@ -21,8 +21,9 @@ The arm takes stamped `wolf_msgs/msg/Cartesian` commands on
 `reference/<end_effector>` in the controller namespace. Commands must use the
 model base frame, with stamps in the active control clock. For Spot+Kinova this
 is `base_link`. The URDF arm chain provides an outer reach bound that rejects
-targets beyond full extension. Targets within the bound still require joint
-and collision feasibility checks. Only the ACTIVE WPG session accepts commands. After an active
+targets beyond full extension. The arm command also rejects tool origins
+inside a base collision box. Targets that pass these checks still require
+joint, whole-arm collision and swept-path feasibility checks. Only the ACTIVE WPG session accepts commands. After an active
 stream exceeds the 250 ms freshness window, the arm holds its measured pose
 and requires a new stand-up before accepting references. Stand-down and
 emergency stop clear arm authority through the controller lifecycle.

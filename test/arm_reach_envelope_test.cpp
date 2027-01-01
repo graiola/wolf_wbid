@@ -8,7 +8,13 @@ int main() {
   urdf::Model model;
   if (!model.initString(R"(
 <robot name="arm_reach_fixture">
-  <link name="base"/><link name="mount"/><link name="shoulder"/>
+  <link name="base">
+    <collision>
+      <origin xyz="0.35 0 0.1" rpy="0 0 1.5707963267948966"/>
+      <geometry><box size="0.4 0.1 0.1"/></geometry>
+    </collision>
+  </link>
+  <link name="mount"/><link name="shoulder"/>
   <link name="slider"/><link name="tool"/>
   <joint name="mount_joint" type="fixed">
     <parent link="base"/><child link="mount"/>
@@ -39,4 +45,11 @@ int main() {
       reach->contains(shoulder + Eigen::Vector3d(0, 0.47, 0)) ||
       wolf_wbid::armReachEnvelope(model, "absent", "tool"))
     throw std::runtime_error("Reach rejected a full extension or allowed an impossible target");
+
+  const auto base = model.getLink("base");
+  const Eigen::Vector3d inside(0.35, 0.15, 0.1);
+  const Eigen::Vector3d outside(0.50, 0.0, 0.1);
+  if (!reach->contains(inside) || !wolf_wbid::insideBaseCollisionBox(*base, inside) ||
+      wolf_wbid::insideBaseCollisionBox(*base, outside))
+    throw std::runtime_error("The base box guard must respect its rotated collision frame");
 }

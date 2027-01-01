@@ -63,4 +63,17 @@ inline std::optional<ArmReachEnvelope> armReachEnvelope(
   return ArmReachEnvelope{pivot.translation(), radius};
 }
 
+// A tool origin inside the base collision box is infeasible independently
+// of the IK solution. Other links and the swept path need separate checks.
+inline bool insideBaseCollisionBox(const urdf::Link& base, const Eigen::Vector3d& position) {
+  for (const auto& collision : base.collision_array) {
+    if (!collision || !collision->geometry || collision->geometry->type != urdf::Geometry::BOX) continue;
+    const auto& box = static_cast<const urdf::Box&>(*collision->geometry);
+    const Eigen::Vector3d half_extents = 0.5 * Eigen::Vector3d(box.dim.x, box.dim.y, box.dim.z);
+    const Eigen::Vector3d local = urdfPose(collision->origin).inverse() * position;
+    if ((local.cwiseAbs().array() <= half_extents.array()).all()) return true;
+  }
+  return false;
+}
+
 }  // namespace wolf_wbid

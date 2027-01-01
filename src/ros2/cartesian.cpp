@@ -625,7 +625,8 @@ void CartesianImpl::referenceCallback(const wolf_msgs::msg::Cartesian::SharedPtr
         !validArmReferenceStamp(stamp_ns, time, kArmReferenceMaxAgeNs,
                                 static_cast<std::int64_t>(period_ * 1e9)) ||
         !validCartesianReference(position, orientation, twist) ||
-        !arm_reach_envelope_->contains(position)) {
+        !arm_reach_envelope_->contains(position) ||
+        insideBaseCollisionBox(*urdf_.getLink(arm_base_frame_), position)) {
       return;
     }
     CartesianReference reference;
